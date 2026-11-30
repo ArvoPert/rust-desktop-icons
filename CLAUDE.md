@@ -29,7 +29,8 @@ the exe must never import `VCRUNTIME140.dll` (a clean Windows does not have it; 
 
 ## Layout
 - `src/domain/` pure logic, all unit-tested: `model.rs` (Fence/Tab), `look.rs` (Look: colors, icons, names, title bar, wallpaper, thumbnails,
-  `Corner` radius 0/4/6/8/12/16 px, `glass`: Glass theme), `theme.rs` (`Theme` Dark/Light/Auto, `Config::retheme` swaps only the default fence color),
+  `Corner` radius 0/4/6/8/12/16 px, `glass`: Glass theme, opacity 10-100 % (`PERCENTS`, `MIN` = 10 %; Glass fades its frost below 30 %: `frost::veil`),
+  `borderless`: "No title area" (issue #5): an open, non-rolled fence reserves no bar (`layout::borderless`, `chrome` without the bar, `Geo.over`: the body is the whole window); touching the bar-side edge sets `View.reveal` (`peek::reveal`) and the bar is drawn over the icons until the mouse leaves it; `Geo.bar` is 0 while hidden, so tabs/caption hit tests ignore it), `theme.rs` (`Theme` Dark/Light/Auto, `Config::retheme` swaps only the default fence color),
   `history.rs` (undo steps: config before + file ops, nesting, cap 20, `rebase` so an undo is never recorded), `config.rs` (Config, recycle placement), `kind.rs` (file types + game
   shortcut detection for rules; `Kind::Other` = "Everything else", the inbox rule `Config::rule_for` falls back to),
   `order.rs` (per-tab sort + custom order, `Tab.desc` reverses any sort but Custom),

@@ -99,6 +99,7 @@ pub fn build(a: &App, page: usize) -> Vec<Row> {
                 .about(a.t(T::DTitleSize)),
             row(a.t(T::BarColor), Ctl::Swatch(l.bar_color), Act::BarColor, g::COLOR).about(a.t(T::DBarColor)),
             row(a.t(T::BarHover), Ctl::Toggle(l.bar_hover), Act::BarHover, g::HIDE).about(a.t(T::DBarHover)),
+            row(a.t(T::Borderless), Ctl::Toggle(l.borderless), Act::Borderless, g::FULL).about(a.t(T::DBorderless)),
         ],
         3 => vec![
             note(a.t(T::LookNote)),
@@ -186,6 +187,7 @@ mod tests {
             Act::TitleSize,
             Act::BarColor,
             Act::BarHover,
+            Act::Borderless,
             Act::Chameleon,
             Act::AutoHeight,
             Act::Browse,

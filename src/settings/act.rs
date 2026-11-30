@@ -123,6 +123,7 @@ fn perform(h: HWND, act: rows::Act) {
             }
         }
         BarHover => restyle(|l| l.bar_hover ^= true),
+        Borderless => restyle(|l| l.borderless ^= true),
         TitleAlign => {
             if let Some(m) = pick(h, &grid::Align::ALL, l.title_align, |m| with(|a| a.t(i18n::align(m)).to_string()).unwrap_or_default()) {
                 restyle(|l| l.title_align = m);

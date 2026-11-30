@@ -34,6 +34,7 @@ fn cases() -> Vec<Case> {
         custom(look("TitleSize", "title_size", json!("Large")), &["TitleSize"]),
         custom(look("BarColor", "bar_color", json!(0xC0_3000)), &["BarColor"]),
         custom(look("BarHover", "bar_hover", json!(true)), &["BarHover"]),
+        custom(look("Borderless", "borderless", json!(true)), &["Borderless"]),
         custom(look("Corner", "corner", json!("Larger")), &["Corner"]),
         Case {
             name: "Wallpaper",

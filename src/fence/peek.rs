@@ -1,6 +1,6 @@
-use super::{PEEK, anim, flagged, layout, read, update, view};
+use super::{BORDER, PEEK, anim, flagged, layout, read, render, update, view};
 use crate::domain::side::Side;
-use crate::win::{cursor_pos, window_rect};
+use crate::win::{cursor_pos, scale, window_rect};
 use windows::Win32::{
     Foundation::*,
     Graphics::Gdi::PtInRect,
@@ -34,9 +34,31 @@ pub(super) fn check(h: HWND) {
         return;
     }
     let _ = unsafe { KillTimer(Some(h), PEEK) };
-    view(h, |v| (v.inside, v.hold, v.bar_tab, v.labels) = (false, false, None, None));
+    let shown = view(h, |v| {
+        (v.inside, v.hold, v.bar_tab, v.labels) = (false, false, None, None);
+        std::mem::take(&mut v.reveal)
+    });
     anim::start(h);
     bar_hover(h);
+    if shown == Some(true) && !anim::animating(h) {
+        render(h);
+    }
+}
+
+pub(super) fn reveal(h: HWND, p: (i32, i32)) {
+    if !layout::borderless(h) || view(h, |v| v.edit.is_some()) != Some(false) {
+        return;
+    }
+    let g = layout::geo_now(h);
+    let full = crate::domain::side::Geo { bar: layout::bar(h), ..g };
+    let edge = full.canonical(p).1.1 < scale(h, BORDER);
+    let changed = view(h, |v| {
+        let next = if v.reveal { full.along_bar(p).is_some() } else { edge };
+        std::mem::replace(&mut v.reveal, next) != next
+    });
+    if changed == Some(true) && !anim::animating(h) {
+        render(h);
+    }
 }
 
 pub(super) fn toggle(h: HWND) {

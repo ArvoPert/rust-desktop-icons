@@ -4,7 +4,7 @@ use crate::{
     app::with,
     domain::{self, color, columns::Mode, grid},
     layered::{Dib, Frame},
-    render::{blit_fit, flat, opaque_if_flat, premul, tint},
+    render::{blit_fit, fade, flat, frost, opaque_if_flat, premul, tint},
     shell,
     win::*,
 };
@@ -100,13 +100,16 @@ pub(super) fn compose(h: HWND, f: &domain::Fence, ((w, ht), opened): Sizes, open
         }
         let under = f.look.color;
         let (body, (fg, shade), ink) = (f.look.alpha, color::text_on(under), color::ink(under));
-        let bar = !(f.look.bar_hover && !f.rolled && !v.inside);
+        let bar = if g.over { g.bar > 0 } else { !(f.look.bar_hover && !f.rolled && !v.inside) };
         let (full, rad, all) = (if bar { (0, 0, w, ht) } else { (bx0, by0, bx1, by1) }, s(f.look.corner.px()) as f32, (0, ht));
         let tone = |k, a: u8| premul(color::shade(f.look.color, k), a);
         let mut c = frame.canvas();
         if f.look.glass {
             match frost {
-                Some((fr, (ox, oy))) => c.rrect_with(full, rad, all, false, |x, y| fr.at(x + ox, y + oy)),
+                Some((fr, (ox, oy))) => {
+                    let k = frost::veil(body);
+                    c.rrect_with(full, rad, all, false, |x, y| fade(fr.at(x + ox, y + oy), k))
+                }
                 None => c.rrect(full, rad, (tone(16, body), tone(0, (body as u32 * 3 / 5) as u8)), all, false),
             }
             if ink != 0 {
@@ -139,6 +142,12 @@ pub(super) fn compose(h: HWND, f: &domain::Fence, ((w, ht), opened): Sizes, open
         let field = super::super::filter::field(h, v, empty);
         let hint = v.hover.filter(|_| !named && !mask.names).and_then(|i| v.items.get(i)).map(|it| String::from_utf16_lossy(&it.name));
         let hint = hint.or_else(|| v.browse.last().map(|p| format!("←  {}", crate::store::name(p))));
+        if bar
+            && g.over
+            && let Some((fr, (ox, oy))) = frost
+        {
+            frame.canvas().rrect_with(g.bar_rect(), rad, all, false, |x, y| fr.at(x + ox, y + oy));
+        }
         if bar {
             let loupe = (v.inside && !rolled && f.active().portal.is_some()).then_some(!v.browse.is_empty());
             let hidden = mask.titles.then(|| {

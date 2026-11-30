@@ -228,6 +228,8 @@ pub static S: [[&str; N]; 25] = [
         "Default",
         "Glass",
         "What's new",
+        "No title area",
+        "The bar takes no room: icons start at the top edge. Touch the top edge with the mouse to show it over the icons.",
     ],
     [
         "新建分区",
@@ -456,6 +458,8 @@ pub static S: [[&str; N]; 25] = [
         "默认",
         "Glass",
         "新功能",
+        "无标题区域",
+        "标题栏不占空间：图标从顶部边缘开始。将鼠标移到顶部边缘，标题栏会显示在图标上方。",
     ],
     [
         "नया क्षेत्र",
@@ -684,6 +688,8 @@ pub static S: [[&str; N]; 25] = [
         "डिफ़ॉल्ट",
         "Glass",
         "नया क्या है",
+        "शीर्षक क्षेत्र नहीं",
+        "पट्टी जगह नहीं लेती: आइकन ऊपरी किनारे से शुरू होते हैं। उसे आइकनों के ऊपर दिखाने के लिए माउस से ऊपरी किनारा छुएँ।",
     ],
     [
         "Nueva zona",
@@ -912,6 +918,8 @@ pub static S: [[&str; N]; 25] = [
         "Predeterminado",
         "Glass",
         "Novedades",
+        "Sin área de título",
+        "La barra no ocupa espacio: los iconos empiezan en el borde superior. Toca el borde superior con el ratón para mostrarla sobre los iconos.",
     ],
     [
         "Nouvelle zone",
@@ -1140,6 +1148,8 @@ pub static S: [[&str; N]; 25] = [
         "Par défaut",
         "Glass",
         "Nouveautés",
+        "Sans barre de titre",
+        "La barre ne prend plus de place : les icônes commencent au bord haut. Touchez le bord haut avec la souris pour l'afficher par-dessus les icônes.",
     ],
     [
         "منطقة جديدة",
@@ -1368,6 +1378,8 @@ pub static S: [[&str; N]; 25] = [
         "افتراضي",
         "Glass",
         "ما الجديد",
+        "بدون منطقة عنوان",
+        "لا يشغل الشريط أي مساحة: تبدأ الأيقونات من الحافة العلوية. المس الحافة العلوية بالماوس لإظهاره فوق الأيقونات.",
     ],
     [
         "নতুন অঞ্চল",
@@ -1596,6 +1608,8 @@ pub static S: [[&str; N]; 25] = [
         "ডিফল্ট",
         "Glass",
         "নতুন কী",
+        "শিরোনাম এলাকা নেই",
+        "বার কোনো জায়গা নেয় না: আইকন উপরের প্রান্ত থেকে শুরু হয়। আইকনের উপরে দেখাতে মাউস দিয়ে উপরের প্রান্ত ছুঁন।",
     ],
     [
         "Nova área",
@@ -1824,6 +1838,8 @@ pub static S: [[&str; N]; 25] = [
         "Padrão",
         "Glass",
         "Novidades",
+        "Sem área de título",
+        "A barra não ocupa espaço: os ícones começam na borda superior. Toque na borda superior com o mouse para mostrá-la sobre os ícones.",
     ],
     [
         "Новая область",
@@ -2052,6 +2068,8 @@ pub static S: [[&str; N]; 25] = [
         "Обычный",
         "Glass",
         "Что нового",
+        "Без области заголовка",
+        "Панель не занимает места: значки начинаются от верхнего края. Коснитесь мышью верхнего края, чтобы показать её поверх значков.",
     ],
     [
         "نیا خطہ",
@@ -2280,6 +2298,8 @@ pub static S: [[&str; N]; 25] = [
         "ڈیفالٹ",
         "Glass",
         "نیا کیا ہے",
+        "عنوان کی جگہ نہیں",
+        "پٹی کوئی جگہ نہیں لیتی: آئیکن اوپری کنارے سے شروع ہوتے ہیں۔ اسے آئیکنوں کے اوپر دکھانے کے لیے ماؤس سے اوپری کنارا چھوئیں۔",
     ],
     [
         "Area baru",
@@ -2508,6 +2528,8 @@ pub static S: [[&str; N]; 25] = [
         "Bawaan",
         "Glass",
         "Yang baru",
+        "Tanpa area judul",
+        "Bilah tidak memakan tempat: ikon mulai dari tepi atas. Sentuh tepi atas dengan mouse untuk menampilkannya di atas ikon.",
     ],
     [
         "Neuer Bereich",
@@ -2736,6 +2758,8 @@ pub static S: [[&str; N]; 25] = [
         "Standard",
         "Glass",
         "Neuigkeiten",
+        "Ohne Titelbereich",
+        "Die Leiste nimmt keinen Platz ein: Symbole beginnen am oberen Rand. Mit der Maus den oberen Rand berühren, um sie über den Symbolen zu zeigen.",
     ],
     [
         "新しいフェンス",
@@ -2964,6 +2988,8 @@ pub static S: [[&str; N]; 25] = [
         "標準",
         "Glass",
         "新機能",
+        "タイトル領域なし",
+        "バーは場所を取らず、アイコンは上端から始まります。マウスで上端に触れると、アイコンの上にバーが表示されます。",
     ],
     [
         "Eneo jipya",
@@ -3192,6 +3218,8 @@ pub static S: [[&str; N]; 25] = [
         "Kawaida",
         "Glass",
         "Mapya",
+        "Bila eneo la kichwa",
+        "Upau hauchukui nafasi: aikoni zinaanzia ukingo wa juu. Gusa ukingo wa juu kwa kipanya ili kuuonyesha juu ya aikoni.",
     ],
     [
         "नवीन क्षेत्र",
@@ -3420,6 +3448,8 @@ pub static S: [[&str; N]; 25] = [
         "डीफॉल्ट",
         "Glass",
         "नवीन काय",
+        "शीर्षक क्षेत्र नाही",
+        "पट्टी जागा घेत नाही: चिन्हे वरच्या कडेपासून सुरू होतात. ती चिन्हांवर दाखवण्यासाठी माउसने वरच्या कडेला स्पर्श करा.",
     ],
     [
         "కొత్త ప్రాంతం",
@@ -3648,6 +3678,8 @@ pub static S: [[&str; N]; 25] = [
         "డిఫాల్ట్",
         "Glass",
         "కొత్తవి",
+        "శీర్షిక ప్రాంతం లేదు",
+        "పట్టీ స్థలం తీసుకోదు: చిహ్నాలు పై అంచు నుండి మొదలవుతాయి. చిహ్నాలపై చూపడానికి మౌస్‌తో పై అంచును తాకండి.",
     ],
     [
         "Yeni alan",
@@ -3876,6 +3908,8 @@ pub static S: [[&str; N]; 25] = [
         "Varsayılan",
         "Glass",
         "Yenilikler",
+        "Başlık alanı yok",
+        "Çubuk yer kaplamaz: simgeler üst kenardan başlar. Simgelerin üzerinde göstermek için fareyle üst kenara dokunun.",
     ],
     [
         "புதிய பகுதி",
@@ -4104,6 +4138,8 @@ pub static S: [[&str; N]; 25] = [
         "இயல்புநிலை",
         "Glass",
         "புதியவை",
+        "தலைப்புப் பகுதி இல்லை",
+        "பட்டி இடம் எடுக்காது: ஐகான்கள் மேல் விளிம்பிலிருந்து தொடங்கும். ஐகான்களின் மேல் காட்ட, சுட்டியால் மேல் விளிம்பைத் தொடவும்.",
     ],
     [
         "Vùng mới",
@@ -4332,6 +4368,8 @@ pub static S: [[&str; N]; 25] = [
         "Mặc định",
         "Glass",
         "Có gì mới",
+        "Không có vùng tiêu đề",
+        "Thanh không chiếm chỗ: biểu tượng bắt đầu từ cạnh trên. Chạm chuột vào cạnh trên để hiện thanh phía trên biểu tượng.",
     ],
     [
         "새 영역",
@@ -4560,6 +4598,8 @@ pub static S: [[&str; N]; 25] = [
         "기본",
         "Glass",
         "새로운 기능",
+        "제목 영역 없음",
+        "막대가 공간을 차지하지 않아 아이콘이 위쪽 가장자리부터 시작됩니다. 마우스로 위쪽 가장자리에 닿으면 아이콘 위에 표시됩니다.",
     ],
     [
         "Nuova area",
@@ -4788,6 +4828,8 @@ pub static S: [[&str; N]; 25] = [
         "Predefinito",
         "Glass",
         "Novità",
+        "Senza area del titolo",
+        "La barra non occupa spazio: le icone partono dal bordo superiore. Tocca il bordo superiore con il mouse per mostrarla sopra le icone.",
     ],
     [
         "พื้นที่ใหม่",
@@ -5016,6 +5058,8 @@ pub static S: [[&str; N]; 25] = [
         "ค่าเริ่มต้น",
         "Glass",
         "มีอะไรใหม่",
+        "ไม่มีพื้นที่ชื่อเรื่อง",
+        "แถบไม่กินพื้นที่: ไอคอนเริ่มที่ขอบบน แตะขอบบนด้วยเมาส์เพื่อแสดงแถบเหนือไอคอน",
     ],
     [
         "Nowy obszar",
@@ -5244,6 +5288,8 @@ pub static S: [[&str; N]; 25] = [
         "Domyślny",
         "Glass",
         "Nowości",
+        "Bez obszaru tytułu",
+        "Pasek nie zajmuje miejsca: ikony zaczynają się przy górnej krawędzi. Dotknij myszą górnej krawędzi, aby pokazać go nad ikonami.",
     ],
     [
         "Нова область",
@@ -5472,6 +5518,8 @@ pub static S: [[&str; N]; 25] = [
         "Звичайний",
         "Glass",
         "Що нового",
+        "Без області заголовка",
+        "Панель не займає місця: значки починаються від верхнього краю. Торкніться мишею верхнього краю, щоб показати її поверх значків.",
     ],
     [
         "ناحیه جدید",
@@ -5700,5 +5748,7 @@ pub static S: [[&str; N]; 25] = [
         "پیش‌فرض",
         "Glass",
         "تازه‌ها",
+        "بدون ناحیه عنوان",
+        "نوار جایی نمی‌گیرد: نمادها از لبه بالا شروع می‌شوند. برای نمایش آن روی نمادها، با ماوس لبه بالا را لمس کنید.",
     ],
 ];

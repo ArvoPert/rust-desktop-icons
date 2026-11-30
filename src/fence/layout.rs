@@ -28,8 +28,14 @@ pub(super) fn side(h: HWND) -> Side {
     view(h, |v| v.side).unwrap_or_default()
 }
 
+pub(super) fn borderless(h: HWND) -> bool {
+    read(h, |f| f.look.borderless && !f.rolled) == Some(true)
+}
+
 pub(super) fn geo(h: HWND, size: (i32, i32)) -> Geo {
-    Geo { side: side(h), size, bar: bar(h), gap: scale(h, GAP), head: super::modes::head(h) }
+    let over = borderless(h);
+    let shown = !over || view(h, |v| v.reveal || v.edit.is_some()) == Some(true);
+    Geo { side: side(h), size, bar: if shown { bar(h) } else { 0 }, gap: scale(h, GAP), head: super::modes::head(h), over }
 }
 
 pub(super) fn geo_now(h: HWND) -> Geo {
@@ -44,7 +50,7 @@ pub(super) fn flow(a: &mut App, h: HWND, w: i32, c: cell::Cell) -> Option<Flow> 
 }
 
 pub(super) fn chrome(h: HWND, vertical: bool) -> i32 {
-    bar(h) + scale(h, GAP + if vertical { 4 } else { EDGE })
+    (if borderless(h) { 0 } else { bar(h) }) + scale(h, GAP + if vertical { 4 } else { EDGE })
 }
 
 pub(super) fn tail(a: &mut App, h: HWND, w: i32, (cell, icon): (i32, i32)) -> i32 {

@@ -86,7 +86,7 @@ pub fn look(u: &mut Ui) {
 }
 
 pub fn bar(u: &mut Ui) {
-    let bar = [HEADER, NOTE, DESCRIBED, DESCRIBED, DESCRIBED, DESCRIBED];
+    let bar = [HEADER, NOTE, DESCRIBED, DESCRIBED, DESCRIBED, DESCRIBED, DESCRIBED];
     u.page(2);
     u.row(&bar, 2);
     u.pick(&["Left"]);
@@ -106,4 +106,8 @@ pub fn bar(u: &mut Ui) {
     u.until(|c| c["look"]["bar_hover"] == false);
     chord(&[VK_CONTROL, VK_Z]);
     u.check(u.until(|c| c["look"]["bar_hover"] == true), "Ctrl+Z in the settings undoes the last change");
+    u.row(&bar, 6);
+    u.check(u.until(|c| c["look"]["borderless"] == true && f(c, 1, "borderless") == true), "Title bar → no title area turns on");
+    u.row(&bar, 6);
+    u.check(u.until(|c| c["look"]["borderless"] == false), "Title bar → no title area turns off");
 }

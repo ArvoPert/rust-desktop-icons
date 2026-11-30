@@ -120,7 +120,7 @@ proptest! {
 
     #[test]
     fn bar_side_mapping_round_trips(s in side(), w in 50..3000i32, h in 50..3000i32, bar in 0..60i32, gap in 0..30i32, head in 0..40i32, x in -500..3000i32, y in -500..3000i32) {
-        let g = Geo { side: s, size: (w, h), bar, gap, head };
+        let g = Geo { side: s, size: (w, h), bar, gap, head, over: false };
         prop_assert_eq!(g.to_content(g.to_window((x, y))), (x, y));
         prop_assert_eq!(g.to_window(g.to_content((x, y))), (x, y));
         let (b, body) = (g.bar_rect(), g.body());

@@ -65,6 +65,10 @@ pub fn strength(alpha: u8, light: bool) -> u8 {
     v.clamp(0, 215) as u8
 }
 
+pub fn veil(alpha: u8) -> u32 {
+    (alpha as u32 * 255 / 76).min(255)
+}
+
 pub fn build(wallpaper: &[u32], size: (i32, i32), tint: u32, strength: u8) -> Frost {
     let tint = premul(tint, 255);
     frosted(wallpaper, size, |p| legible(lerp(p, tint, strength as u32), tint))
@@ -132,8 +136,10 @@ mod tests {
         assert_eq!((strength(217, false), strength(217, true)), (65, 119));
         assert_eq!((strength(64, false), strength(255, false), strength(255, true)), (0, 215, 215));
         assert!(strength(76, false) < 8 && strength(76, true) < 12);
-        let steps: Vec<u8> = crate::domain::Look::PERCENTS.map(|p| strength(crate::domain::Look::alpha_for(p), false)).to_vec();
+        let alphas = crate::domain::Look::PERCENTS.map(crate::domain::Look::alpha_for);
+        let steps: Vec<(u8, u32)> = alphas.iter().map(|&a| (strength(a, false), veil(a))).collect();
         assert!(steps.windows(2).all(|w| w[0] < w[1]), "{steps:?}");
+        assert_eq!((veil(25), veil(76), veil(255)), (83, 255, 255));
     }
 
     #[test]

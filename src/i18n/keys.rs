@@ -226,4 +226,6 @@ pub enum T {
     StyleDefault,
     StyleGlass,
     WhatsNew,
+    Borderless,
+    DBorderless,
 }

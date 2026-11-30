@@ -167,7 +167,7 @@ mod tests {
         let c: Config = serde_json::from_str::<Config>(&serde_json::to_string(&c).unwrap()).unwrap().sanitized();
         assert_eq!(c.fences.len(), 1);
         let f = &c.fences[0];
-        assert_eq!((f.w, f.look.alpha, f.look.color, f.active().title.as_str()), (Fence::MIN.0, 64, 0x12_3456, "ab"));
+        assert_eq!((f.w, f.look.alpha, f.look.color, f.active().title.as_str()), (Fence::MIN.0, crate::domain::Look::MIN, 0x12_3456, "ab"));
         assert_eq!((f.active().id, f.title.as_str()), (3, ""));
         assert_eq!(c.next_id(), 4);
         assert_eq!(Config::default().next_id(), 1);

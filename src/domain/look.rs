@@ -66,6 +66,7 @@ pub struct Look {
     pub home: bool,
     pub list: bool,
     pub glass: bool,
+    pub borderless: bool,
 }
 
 impl Default for Look {
@@ -93,12 +94,14 @@ impl Default for Look {
             home: false,
             list: false,
             glass: false,
+            borderless: false,
         }
     }
 }
 
 impl Look {
-    pub const PERCENTS: [u32; 8] = [30, 40, 50, 60, 70, 80, 90, 100];
+    pub const PERCENTS: [u32; 10] = [10, 20, 30, 40, 50, 60, 70, 80, 90, 100];
+    pub const MIN: u8 = 25;
 
     pub fn percent(&self) -> u32 {
         (self.alpha as u32 * 100 + 127) / 255
@@ -113,7 +116,7 @@ impl Look {
     }
 
     pub(super) fn sanitized(mut self) -> Self {
-        self.alpha = self.alpha.max(64);
+        self.alpha = self.alpha.max(Self::MIN);
         self.color &= 0xFF_FFFF;
         self.icon = icons::nearest(self.icon);
         self.tint = self.tint.map(|t| t & 0xFF_FFFF);
@@ -131,6 +134,16 @@ mod tests {
     fn opacity_steps() {
         assert_eq!((Look::alpha_for(30), Look::alpha_for(100), Look::alpha_for(500)), (76, 255, 255));
         assert_eq!(Look { alpha: Look::alpha_for(70), ..Look::default() }.percent(), 70);
+        assert_eq!((Look::alpha_for(10), Look { alpha: Look::MIN, ..Look::default() }.percent()), (Look::MIN, 10));
+        assert_eq!(Look::PERCENTS.map(|p| Look { alpha: Look::alpha_for(p), ..Look::default() }.percent()), Look::PERCENTS);
+    }
+
+    #[test]
+    fn low_opacity_is_kept_as_written() {
+        assert_eq!(
+            (Look { alpha: 50, ..Look::default() }.sanitized().alpha, Look { alpha: 3, ..Look::default() }.sanitized().alpha),
+            (50, 25)
+        );
     }
 
     #[test]

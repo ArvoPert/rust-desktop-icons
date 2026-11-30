@@ -1,7 +1,7 @@
 use super::*;
 
 fn geo(side: Side) -> Geo {
-    Geo { side, size: (300, 200), bar: 30, gap: 4, head: 0 }
+    Geo { side, size: (300, 200), bar: 30, gap: 4, head: 0, over: false }
 }
 
 #[test]
@@ -40,6 +40,20 @@ fn content_round_trips_and_hugs_the_bar() {
     assert_eq!(geo(Side::Right).cell((0, 0), (50, 50)), (216, 0));
     assert_eq!(geo(Side::Left).cell((50, 50), (50, 50)), (84, 50));
     assert_eq!(geo(Side::Top).rect((0, 0, 10, 10)), (0, 34, 10, 44));
+}
+
+#[test]
+fn an_overlaid_bar_takes_no_room() {
+    for side in [Side::Top, Side::Bottom, Side::Left, Side::Right] {
+        let (g, hidden) = (Geo { over: true, ..geo(side) }, Geo { over: true, bar: 0, ..geo(side) });
+        assert_eq!((g.body(), hidden.body()), ((0, 0, 300, 200), (0, 0, 300, 200)), "{side:?}");
+        let (x0, y0, ..) = g.bar_rect();
+        assert_eq!(
+            (g.bar_rect(), g.along_bar((x0 + 5, y0 + 5)).is_some(), hidden.along_bar((x0 + 5, y0 + 5))),
+            (geo(side).bar_rect(), true, None)
+        );
+    }
+    assert_eq!(Geo { over: true, ..geo(Side::Top) }.rect((0, 0, 10, 10)), (0, 4, 10, 14));
 }
 
 #[test]

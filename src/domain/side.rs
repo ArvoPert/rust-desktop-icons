@@ -68,6 +68,7 @@ pub struct Geo {
     pub bar: i32,
     pub gap: i32,
     pub head: i32,
+    pub over: bool,
 }
 
 impl Geo {
@@ -84,6 +85,7 @@ impl Geo {
     pub fn body(&self) -> Rect {
         let ((w, h), t) = (self.size, self.bar);
         match self.side {
+            _ if self.over => (0, 0, w, h),
             Side::Top => (0, t, w, h),
             Side::Bottom => (0, 0, w, h - t),
             Side::Left => (t, 0, w, h),

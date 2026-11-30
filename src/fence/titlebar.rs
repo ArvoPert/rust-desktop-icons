@@ -13,6 +13,7 @@ const SIZE: usize = 203;
 const AUTO: usize = 206;
 const COLOR: usize = 207;
 const HOVER: usize = 208;
+const BORDERLESS: usize = 216;
 
 pub(super) fn submenu(a: &mut App, m: HMENU, f: &Fence) {
     let (bar, align, size, color) = (menu(), menu(), menu(), menu());
@@ -28,6 +29,7 @@ pub(super) fn submenu(a: &mut App, m: HMENU, f: &Fence) {
     a.sub(bar, T::TitleSize, size, g::FONT);
     a.sub(bar, T::BarColor, color, g::COLOR);
     a.entry(bar, HOVER, T::BarHover, f.look.bar_hover, g::HIDE);
+    a.entry(bar, BORDERLESS, T::Borderless, f.look.borderless, g::FULL);
     a.sub(m, T::TitleBar, bar, g::TAB);
 }
 
@@ -38,6 +40,7 @@ pub(super) fn handle(h: HWND, id: usize) -> bool {
         AUTO => update(h, |f| f.set(Field::BarColor, |l| l.bar_color = None)),
         COLOR => actions::bar_color(h),
         HOVER => update(h, |f| f.set(Field::BarHover, |l| l.bar_hover ^= true)),
+        BORDERLESS => update(h, |f| f.set(Field::Borderless, |l| l.borderless ^= true)),
         _ => return false,
     }
     true

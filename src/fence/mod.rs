@@ -192,6 +192,7 @@ pub unsafe extern "system" fn proc(h: HWND, m: u32, wp: WPARAM, lp: LPARAM) -> L
         WM_NCMOUSEMOVE => {
             track_nc_leave(h);
             peek::enter(h);
+            peek::reveal(h, to_client(h, xy(lp)));
             tabs::hover(h, xy(lp));
         }
         WM_NCRBUTTONUP if wp.0 as u32 == HTCAPTION => peek::keep_open(h, || crate::undo::step(|| menu::context(h))),
@@ -209,6 +210,7 @@ pub unsafe extern "system" fn proc(h: HWND, m: u32, wp: WPARAM, lp: LPARAM) -> L
             track_leave(h);
             tabs::off_bar(h);
             peek::enter(h);
+            peek::reveal(h, xy(lp));
             if !columns::track(h, xy(lp)) && !select::track(h, xy(lp)) {
                 items::hover(h, items::index_at(h, xy(lp)));
             }

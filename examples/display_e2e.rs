@@ -121,6 +121,23 @@ fn main() {
     keep(&shots, 2, "bar_shown");
     check(until(&|_| fence_cfg(&data, 2)["bar_hover"] == true) && hidden && shown, "a bar shown on hover only hides when the mouse leaves");
     away();
+    let before = region(&shots, 1, icon_box);
+    fence_menu(hwnd(1), &["Appearance", "Title bar", "No title area"]);
+    away();
+    let moved = until(&|_| fence_cfg(&data, 1)["borderless"] == true) && wait(4, || region(&shots, 1, icon_box) != before);
+    keep(&shots, 1, "borderless");
+    check(moved, "No title area moves the icons up to the top edge");
+    let r = rect(hwnd(1));
+    point(((r.left + r.right) / 2, r.bottom - s(30)));
+    thread::sleep(Duration::from_millis(500));
+    let rest = region(&shots, 1, bar);
+    point(((r.left + r.right) / 2, r.top + 1));
+    let revealed = wait(4, || region(&shots, 1, bar) != rest);
+    keep(&shots, 1, "borderless_revealed");
+    point(((r.left + r.right) / 2, r.bottom - s(30)));
+    let gone = wait(4, || region(&shots, 1, bar) == rest);
+    check(revealed && gone, "touching the top edge shows the bar over the icons, leaving it hides it");
+    away();
 
     let body = (s(150), s(120), s(290), s(200));
     let before = region(&shots, 3, body);

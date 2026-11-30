@@ -47,6 +47,9 @@ pub(super) fn title(h: HWND) {
     .flatten() else {
         return;
     };
+    if layout::borderless(h) && view(h, |v| !std::mem::replace(&mut v.reveal, true)) == Some(true) {
+        super::render(h);
+    }
     let (g, pad, wide) = (layout::geo_now(h), scale(h, 5), scale(h, 220));
     let (x0, y0, x1, _) = g.bar_rect();
     let (left, right) = match g.side {

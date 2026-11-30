@@ -35,6 +35,7 @@ pub enum Act {
     TitleSize,
     BarColor,
     BarHover,
+    Borderless,
     Chameleon,
     AutoHeight,
     Speed,

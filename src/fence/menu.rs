@@ -170,7 +170,7 @@ pub(super) fn context(h: HWND) {
         k @ ALIGN..=ALIGN_END => update(h, |f| f.set(Field::Align, |l| l.align = Align::ALL[k - ALIGN])),
         19 => update(h, |f| f.locked ^= true),
         63 | 56 => update(h, |f| f.set(Field::Browse, |l| l.browse = id == 63)),
-        k @ 20..=27 => update(h, |f| f.set(Field::Alpha, |l| l.alpha = Look::alpha_for(Look::PERCENTS[k - 20]))),
+        k @ 20..=29 => update(h, |f| f.set(Field::Alpha, |l| l.alpha = Look::alpha_for(Look::PERCENTS[k - 20]))),
         k @ 40..=47 => items::set_icon(h, icons::SIZES[k - 40]),
         50 => update(h, |f| f.set(Field::Tint, |l| l.tint = None)),
         103 => update(h, |f| f.set(Field::LabelColor, |l| l.label_color = None)),
