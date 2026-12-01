@@ -1,7 +1,7 @@
 use super::{Config, Fence, Kind, Sort, inherit::Field, system::Sys};
 use std::path::Path;
 
-pub(super) const FIXTURES: [(&str, &str); 7] = [
+pub(super) const FIXTURES: [(&str, &str); 8] = [
     ("0.1.0", include_str!("fixtures/v0.1.0.json")),
     ("0.7.0", include_str!("fixtures/v0.7.0.json")),
     ("0.7.14", include_str!("fixtures/v0.7.14.json")),
@@ -9,6 +9,7 @@ pub(super) const FIXTURES: [(&str, &str); 7] = [
     ("0.9.4", include_str!("fixtures/v0.9.4.json")),
     ("1.1.0", include_str!("fixtures/v1.1.0.json")),
     ("1.2.0", include_str!("fixtures/v1.2.0.json")),
+    ("1.3.0", include_str!("fixtures/v1.3.0.json")),
 ];
 
 fn load(v: &str) -> Config {
@@ -118,4 +119,12 @@ fn v1_2_views_columns_glass_and_layouts_survive() {
     assert_eq!((b.tabs[0].view, b.tabs[0].system.clone(), b.tabs[1].view), (Some(Mode::List), vec![Sys::RecycleBin], None));
     assert_eq!((c.name_rules.len(), c.layouts.len(), c.snapshots[0].name.as_str(), c.screens.len()), (1, 1, "Bureau", 1));
     assert_eq!(c.desk_icons, vec![(Sys::RecycleBin, Some(0))]);
+}
+
+#[test]
+fn v1_3_low_opacity_stays_and_no_fence_turns_borderless() {
+    let c = load("1.3.0");
+    let (a, b) = (fence(&c, 1), fence(&c, 3));
+    assert_eq!((b.look.alpha, custom(b), c.look.alpha), (64, vec![Field::Alpha], 217));
+    assert!(!c.look.borderless && !a.look.borderless && !b.look.borderless);
 }
