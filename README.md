@@ -29,7 +29,7 @@ Group your desktop icons into translucent or frosted-glass fences. Tiny, fast, p
 
 <div align="center">
 <table>
-  <tr><td align="center"><img src="docs/icons/fences.svg" width="22" height="22" alt=""></td><td align="left"><b>Translucent fences</b></td><td align="left">Behind every window, corners up to 16 px</td></tr>
+  <tr><td align="center"><img src="docs/icons/fences.svg" width="22" height="22" alt=""></td><td align="left"><b>Translucent fences</b></td><td align="left">Down to 10 %, title bar optional, rounded corners</td></tr>
   <tr><td align="center"><img src="docs/icons/glass.svg" width="22" height="22" alt=""></td><td align="left"><b>Glass theme</b></td><td align="left">Blurred wallpaper, names always readable</td></tr>
   <tr><td align="center"><img src="docs/icons/mode.svg" width="22" height="22" alt=""></td><td align="left"><b>Dark, light or automatic</b></td><td align="left">Or simply follow Windows</td></tr>
   <tr><td align="center"><img src="docs/icons/custom.svg" width="22" height="22" alt=""></td><td align="left"><b>Make it yours</b></td><td align="left">Colors, sizes, spacing, per fence or all</td></tr>

@@ -29,7 +29,7 @@ Rangez les icônes de votre bureau dans des zones translucides ou en verre dépo
 
 <div align="center">
 <table>
-  <tr><td align="center"><img src="docs/icons/fences.svg" width="22" height="22" alt=""></td><td align="left"><b>Zones translucides</b></td><td align="left">Derrière toutes les fenêtres, coins jusqu'à 16 px</td></tr>
+  <tr><td align="center"><img src="docs/icons/fences.svg" width="22" height="22" alt=""></td><td align="left"><b>Zones translucides</b></td><td align="left">Jusqu'à 10 %, barre de titre facultative, coins arrondis</td></tr>
   <tr><td align="center"><img src="docs/icons/glass.svg" width="22" height="22" alt=""></td><td align="left"><b>Thème Glass</b></td><td align="left">Fond d'écran flouté, noms toujours lisibles</td></tr>
   <tr><td align="center"><img src="docs/icons/mode.svg" width="22" height="22" alt=""></td><td align="left"><b>Sombre, clair ou automatique</b></td><td align="left">Ou tout simplement comme Windows</td></tr>
   <tr><td align="center"><img src="docs/icons/custom.svg" width="22" height="22" alt=""></td><td align="left"><b>À votre goût</b></td><td align="left">Couleurs, tailles, espacement, par zone ou pour toutes</td></tr>

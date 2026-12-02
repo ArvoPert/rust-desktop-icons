@@ -11,7 +11,7 @@ and **Appearance → Reset to default** makes it follow Settings again.
 | Create a fence | Tray icon → **New fence**, right-click the desktop → **Create an RDI fence**, or right-click a fence |
 | Portal fence (shows a folder) | Tray icon → **New portal fence…**, or right-click the desktop → **Create an RDI portal fence…** |
 | Rename | Right-click the title |
-| Move / resize | Drag the title bar / an edge; fences snap to each other and to whole rows of icons (hold **Alt** to move freely) |
+| Move / resize | Drag the title bar (on a fence without a title area, touch its top edge to show it) / an edge; fences snap to each other and to whole rows of icons (hold **Alt** to move freely) |
 | Roll up / down | Double-click the title bar: a rolled fence shows only its title and opens on hover |
 | Vertical fence | Right-click → **Behavior** → **Vertical title**, then park it on a screen edge |
 | Tabs | Right-click → **Tabs**; **Ctrl+Tab** switches; **Filter files…** turns a portal tab into `*.pdf; *.jpg` only |
@@ -41,9 +41,9 @@ and **Appearance → Reset to default** makes it follow Settings again.
 | --- | --- |
 | Theme | Settings → Default appearance → **Theme**: Default or **Glass** (frosted glass); per fence: right-click → **Appearance** → **Theme** |
 | Dark / light | Settings → Default appearance → **Mode**: Dark, Light or Automatic (follows Windows) |
-| Color, opacity, corners | Settings → Default appearance, or right-click → **Appearance**; **Color from the wallpaper** picks it for you |
+| Color, opacity (10 to 100 %), corners | Settings → Default appearance, or right-click → **Appearance**; **Color from the wallpaper** picks it for you |
 | Names, spacing, alignment | Settings → Icons, or right-click → **Appearance** |
-| Title bar | Settings → **Title bar** (alignment, size, color, show on hover) |
+| Title bar | Settings → **Title bar** (alignment, size, color, show on hover, **No title area**: the icons start at the top edge, touch it to show the bar) |
 | Thumbnails | Pictures, videos and PDFs show a preview; turn off in Settings → Icons |
 
 ## Find and hide
