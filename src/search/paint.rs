@@ -9,6 +9,7 @@ use crate::{
 use windows::Win32::{Foundation::*, Graphics::Gdi::*};
 
 const ICON: i32 = 32;
+const MASKED: &str = "•••••";
 
 pub(super) fn render(h: HWND) {
     let s = |v| scale(h, v);
@@ -19,6 +20,8 @@ pub(super) fn render(h: HWND) {
         let (big, normal, small, glyphs) =
             (a.font(s(18), FW_NORMAL.0), a.font(s(14), FW_NORMAL.0), a.font(s(12), FW_NORMAL.0), a.icon_font(s(18)));
         let (hint, none) = (a.t(T::SearchHint), a.t(T::NoResults));
+        let mask = a.cfg.privacy.mask(true, crate::visibility::privacy::desktop_active(), crate::visibility::peeking());
+        let hide = |on: bool, text: &str| if on { MASKED.to_string() } else { text.to_string() };
         STATE.with(|st| {
             let st = st.try_borrow().ok()?;
             let st = st.as_ref()?;
@@ -31,10 +34,15 @@ pub(super) fn render(h: HWND) {
             }
             for (i, &k) in st.shown.iter().enumerate() {
                 let y = row(i);
-                frame.text(normal, &st.all[k].name, RECT { left: x_text, top: y + s(4), right: w - pad, bottom: y + s(26) }, left);
+                frame.text(
+                    normal,
+                    &hide(mask.names, &st.all[k].name),
+                    RECT { left: x_text, top: y + s(4), right: w - pad, bottom: y + s(26) },
+                    left,
+                );
             }
             frame.target(&icons);
-            for (i, &k) in st.shown.iter().enumerate() {
+            for (i, &k) in st.shown.iter().enumerate().filter(|_| !mask.icons) {
                 shell::draw_icon(frame.dc(), st.all[k].icon, (pad + s(4), row(i) + (s(ROW) - icon) / 2), icon);
             }
             frame.flush();
@@ -65,7 +73,12 @@ pub(super) fn render(h: HWND) {
             }
             for (i, &k) in st.shown.iter().enumerate() {
                 let y = row(i);
-                frame.text(small, &st.all[k].place, RECT { left: x_text, top: y + s(25), right: w - pad, bottom: y + s(44) }, left);
+                frame.text(
+                    small,
+                    &hide(mask.titles, &st.all[k].place),
+                    RECT { left: x_text, top: y + s(25), right: w - pad, bottom: y + s(44) },
+                    left,
+                );
             }
             frame.flush();
             frame.text_layers(ui.link, ui.shade, s(1), (0, ht));

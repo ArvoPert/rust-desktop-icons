@@ -140,6 +140,10 @@ impl Fence {
         self.active().mode(self.look.list)
     }
 
+    pub fn auto_height(&self) -> bool {
+        self.look.auto_height && (!self.vertical || self.mode() == Mode::Icons)
+    }
+
     pub fn active_mut(&mut self) -> &mut Tab {
         let i = self.tab.min(self.tabs.len() - 1);
         &mut self.tabs[i]
@@ -187,6 +191,20 @@ mod tests {
         let f: Fence = serde_json::from_str(&format!(r#"{{"id":1,"tabs":[{json}]}}"#)).unwrap();
         let t = &f.sanitized().tabs[0];
         assert_eq!((t.view, t.columns.clone()), (None, Some(vec![Column { col: columns::Col::Size, w: 90 }])));
+    }
+
+    #[test]
+    fn auto_height_skips_side_bars_in_list_views() {
+        let mut f = Fence::new(1, "A", (0, 0, 100, 100), Look::default());
+        assert!(f.auto_height());
+        f.vertical = true;
+        assert!(f.auto_height());
+        f.tabs[0].view = Some(Mode::Details);
+        assert!(!f.auto_height());
+        f.vertical = false;
+        assert!(f.auto_height());
+        f.look.auto_height = false;
+        assert!(!f.auto_height());
     }
 
     #[test]

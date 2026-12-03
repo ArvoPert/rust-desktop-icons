@@ -30,13 +30,7 @@ fn key_row(a: &App, s: Slot) -> Row {
         _ if crate::visibility::hotkeys::failed(s) => format!("⚠ {label}"),
         _ => label,
     };
-    let (name, desc, glyph) = match s {
-        Slot::Peek => (T::PeekKey, T::DPeekKey, g::KEYBOARD),
-        Slot::Search => (T::Search, T::DSearchKey, g::SEARCH),
-        Slot::HideAll => (T::HideAllKey, T::DHideKey, g::HIDE),
-        Slot::NewFence => (T::NewFence, T::DNewKey, g::ADD),
-        Slot::Settings => (T::Settings, T::DSettingsKey, g::SETTINGS),
-    };
+    let (name, desc, glyph) = super::rows::slot(s);
     let reset = (a.cfg.key(s) != s.default_key()).then_some(Act::ResetKey(s));
     Row { reset, ..row(a.t(name), Ctl::Value(value), Act::Key(s), glyph).about(a.t(desc)) }
 }

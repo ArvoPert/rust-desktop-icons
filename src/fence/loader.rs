@@ -16,14 +16,15 @@ use std::{
 };
 use windows::Win32::{
     Foundation::{HWND, LPARAM},
-    System::Com::{COINIT_APARTMENTTHREADED, CoInitializeEx},
-    UI::WindowsAndMessaging::{MSG, PM_REMOVE, PeekMessageW},
+    System::Com::{COINIT_APARTMENTTHREADED, CoInitializeEx, CoUninitialize},
+    UI::WindowsAndMessaging::{KillTimer, MSG, PM_REMOVE, PeekMessageW, SetTimer},
 };
 
 pub(super) const WM_LOADED: u32 = WM_CHANGED + TABS as u32;
+const STUCK_MS: u64 = 30_000;
 const THUMB_BUDGET: usize = 48 << 20;
 
-struct Batch(Vec<(u64, u64, Vec<Item>)>);
+struct Batch(Vec<(u64, u64, (Vec<Item>, bool))>);
 
 fn meta(p: &Path) -> Meta {
     let md = fs::metadata(p).ok();
@@ -47,12 +48,18 @@ fn thumb(p: &Path, size: Option<i32>) -> Option<crate::shell::thumb::Thumb> {
     size.filter(|_| thumbable(p)).and_then(|s| crate::shell::thumb::thumbnail(p, s))
 }
 
-fn load(tab: &Tab, (thumbs, rich): (Option<i32>, bool)) -> Vec<Item> {
+fn load(tab: &Tab, how: (Option<i32>, bool)) -> (Vec<Item>, bool) {
+    let listed = fs::read_dir(store::tab_dir(tab));
+    let missing = listed.is_err();
+    (items(tab, listed.into_iter().flatten().flatten().map(|e| e.path()), how), missing)
+}
+
+fn items(tab: &Tab, listed: impl Iterator<Item = PathBuf>, (thumbs, rich): (Option<i32>, bool)) -> Vec<Item> {
     let paths: Vec<PathBuf> = tab
         .system
         .iter()
         .map(|s| s.path())
-        .chain(fs::read_dir(store::tab_dir(tab)).into_iter().flatten().flatten().map(|e| e.path()).filter(|p| shown(tab, p)))
+        .chain(listed.filter(|p| shown(tab, p)))
         .chain(tab.pins.iter().map(|p| p.path.clone()).filter(|p| p.exists()))
         .collect();
     let metas: Vec<Meta> = paths.iter().map(|p| meta(p)).collect();
@@ -99,7 +106,8 @@ pub(super) fn request(h: HWND, tabs: Vec<Tab>) {
     let Some((look, active)) = read(h, |f| (f.look.clone(), f.active().id)) else { return };
     let Some(jobs) = with(|a| {
         let v = a.view(h)?;
-        if std::mem::replace(&mut v.loading, true) {
+        let now = crate::win::now_ms() as u64;
+        if v.loading.is_some_and(|t| now.saturating_sub(t) < STUCK_MS) {
             for t in tabs {
                 bump(&mut v.gens, t.id);
                 v.queued.retain(|q| q.id != t.id);
@@ -107,6 +115,7 @@ pub(super) fn request(h: HWND, tabs: Vec<Tab>) {
             }
             return None;
         }
+        v.loading = Some(now);
         Some(tabs.into_iter().map(|t| (bump(&mut v.gens, t.id), t)).collect::<Vec<_>>())
     })
     .flatten() else {
@@ -122,10 +131,21 @@ pub(super) fn request(h: HWND, tabs: Vec<Tab>) {
         })
         .collect();
     thread::spawn(move || {
-        let _ = unsafe { CoInitializeEx(None, COINIT_APARTMENTTHREADED) };
+        let com = unsafe { CoInitializeEx(None, COINIT_APARTMENTTHREADED) }.is_ok();
         let loaded = std::panic::catch_unwind(|| jobs.into_iter().map(|(g, t, how)| (t.id, g, load(&t, how))).collect());
         crate::mail::post(HWND(hwnd as _), WM_LOADED, Batch(loaded.unwrap_or_default()));
+        if com {
+            unsafe { CoUninitialize() };
+        }
     });
+}
+
+pub(super) fn retry(h: HWND) {
+    if view(h, |v| v.missing) == Some(true) {
+        super::bind(h);
+    } else {
+        let _ = unsafe { KillTimer(Some(h), super::MISSING) };
+    }
 }
 
 pub(super) fn discard(h: HWND) {
@@ -138,7 +158,7 @@ pub(super) fn discard(h: HWND) {
 pub(super) fn receive(h: HWND, lp: LPARAM) {
     let Some(Batch(results)) = crate::mail::take::<Batch>(lp) else { return };
     let next = view(h, |v| {
-        v.loading = false;
+        v.loading = None;
         std::mem::take(&mut v.queued)
     })
     .unwrap_or_default();
@@ -146,11 +166,15 @@ pub(super) fn receive(h: HWND, lp: LPARAM) {
     let changed = with(|a| {
         let v = a.view(h)?;
         let mut changed = false;
-        for (id, g, items) in results {
+        for (id, g, (items, missing)) in results {
             if !v.gens.iter().any(|&(t, cur)| t == id && cur == g) {
                 continue;
             }
             if id == active {
+                changed |= std::mem::replace(&mut v.missing, missing) != missing;
+                if missing {
+                    let _ = unsafe { SetTimer(Some(h), super::MISSING, super::MISSING_MS, None) };
+                }
                 v.cache.retain(|(t, _)| *t != id);
                 let present: std::collections::HashSet<&PathBuf> = items.iter().map(|i| &i.path).collect();
                 v.selected.retain(|p| present.contains(p));

@@ -1,7 +1,7 @@
 mod files;
 
 use crate::domain::{Config, Tab};
-pub use files::{candidates, copy_new, evacuate, move_into, put_new, rename_new, unique, unique_by};
+pub use files::{candidates, copy_new, evacuate, locked, move_into, put_new, rename_new, unique, unique_by};
 #[cfg(test)]
 use files::{inside, relocate};
 use std::{
@@ -154,7 +154,11 @@ pub fn name(p: &Path) -> String {
 }
 
 fn ours(name: &str) -> bool {
-    name.starts_with("config.json") || name.ends_with(".log") || name.ends_with(".log.old") || name.starts_with("rdi_hook-")
+    name.starts_with("config.json")
+        || name.ends_with(".log")
+        || name.ends_with(".log.old")
+        || name.starts_with("rdi_hook-")
+        || name.starts_with(crate::update::PACKAGE) && name.ends_with(".msi")
 }
 
 fn clear(dir: &Path) {
@@ -170,6 +174,7 @@ pub fn remove_app_files() {
     let r = root();
     let _ = fs::remove_dir(r.join("fences"));
     clear(&r.join("hook"));
+    clear(&r.join("installer"));
     clear(&r);
 }
 

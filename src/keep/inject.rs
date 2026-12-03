@@ -6,14 +6,12 @@ use crate::{
     win::now_ms,
 };
 use rdi_hook::{
-    command,
     exit::{Watch, watch},
     map::Map,
     post,
     shared::*,
-    wait,
 };
-use std::{cell::RefCell, ffi::c_void, path::PathBuf, time::Duration};
+use std::{cell::RefCell, ffi::c_void, path::PathBuf};
 use windows::{
     Win32::{
         Foundation::{HWND, LPARAM, LRESULT, WPARAM},
@@ -26,6 +24,8 @@ use windows::{
 pub use rdi_hook::reply;
 
 type Proc = unsafe extern "system" fn(i32, WPARAM, LPARAM) -> LRESULT;
+
+const GIVE_UP: u32 = 10;
 
 static DLL: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/rdi_hook.dll"));
 
@@ -41,6 +41,7 @@ struct Hook {
     handle: HHOOK,
     view: isize,
     _explorer: Option<Watch>,
+    _dll: std::fs::File,
 }
 
 impl Drop for Hook {
@@ -55,6 +56,7 @@ struct State {
     flight: Flight,
     fit: usize,
     stuck: bool,
+    clearing: Option<(u32, u64, u32)>,
 }
 
 thread_local! {
@@ -79,18 +81,21 @@ fn explorer(view: HWND) -> Option<(u32, u32)> {
 fn hook(view: HWND) -> Option<Hook> {
     let (tid, pid) = explorer(view)?;
     unsafe {
-        let m = LoadLibraryW(&HSTRING::from(super::dll::ensure(&store::root().join("hook"), DLL)?.as_os_str())).ok()?;
+        let (path, dll) = super::dll::ensure(&store::root().join("hook"), DLL)?;
+        let m = LoadLibraryW(&HSTRING::from(path.as_os_str())).ok()?;
         let call = GetProcAddress(m, s!("rdi_get_msg"))?;
         let proc: HOOKPROC = Some(std::mem::transmute::<unsafe extern "system" fn() -> isize, Proc>(call));
         let handle = SetWindowsHookExW(WH_GETMESSAGE, proc, Some(m.into()), tid).ok()?;
-        Some(Hook { handle, view: view.0 as isize, _explorer: watch(pid, Some(gone)) })
+        Some(Hook { handle, view: view.0 as isize, _explorer: watch(pid, Some(gone)), _dll: dll })
     }
 }
 
 fn session(view: HWND) -> Option<State> {
     let mut s = match STATE.take() {
         Some(s) => s,
-        None => State { map: Map::create(std::process::id())?, hook: None, flight: Flight::default(), fit: 0, stuck: false },
+        None => {
+            State { map: Map::create(std::process::id())?, hook: None, flight: Flight::default(), fit: 0, stuck: false, clearing: None }
+        }
     };
     if s.hook.as_ref().is_some_and(|h| h.view != view.0 as isize) {
         s.hook = None;
@@ -109,7 +114,7 @@ impl State {
             self.flight.fail(now);
             return Push::Failed;
         }
-        self.stuck = false;
+        (self.stuck, self.clearing) = (false, None);
         self.fit = self.map.write(&keys);
         if self.fit < keys.len() {
             report::log(&format!("desktop hook: {} pinned items do not fit in its list, they stay stacked", keys.len() - self.fit));
@@ -153,20 +158,27 @@ pub fn push(paths: &[PathBuf]) -> Push {
 pub fn stop() -> bool {
     let Some(mut s) = STATE.take() else { return true };
     let Some(view) = s.hook.as_ref().map(|h| HWND(h.view as _)).filter(|v| unsafe { IsWindow(Some(*v)) }.as_bool()) else { return true };
-    let most = Duration::from_millis(WAIT_MS);
-    if let Some((before, ms)) = s.flight.pending() {
-        wait(&s.map, before, Duration::from_millis(ms).min(most));
+    let now = now_ms() as u64;
+    match s.clearing {
+        Some((before, _, _)) if s.map.get(PASSES) != before => return true,
+        Some((_, at, _)) if now < at + WAIT_MS => {}
+        Some((_, _, tries)) if tries >= GIVE_UP => {
+            report::log("desktop hook never answered while showing the pinned items again, unhooked");
+            return true;
+        }
+        _ => {
+            let tries = s.clearing.map_or(0, |c| c.2) + 1;
+            s.map.write::<&str>(&[]);
+            s.map.set(TRAY, tray::hwnd().map_or(0, |h| h.0 as isize as u32));
+            match post(view, &s.map) {
+                Some(before) => s.clearing = Some((before, now, tries)),
+                None if !std::mem::replace(&mut s.stuck, true) => {
+                    report::log("desktop hook: cannot ask Explorer to show the pinned items again")
+                }
+                None => {}
+            }
+        }
     }
-    s.map.write::<&str>(&[]);
-    s.map.set(TRAY, 0);
-    if command(view, &s.map, most) {
-        return true;
-    }
-    if !s.stuck {
-        report::log(&format!("desktop hook did not show the pinned items again (stage {}), retrying", s.map.get(STAGE)));
-    }
-    s.stuck = true;
-    s.flight = Flight::default();
     STATE.set(Some(s));
     false
 }

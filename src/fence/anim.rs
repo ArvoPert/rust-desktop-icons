@@ -118,6 +118,10 @@ pub(super) fn tick(h: HWND) {
         crate::perf::span("tick.apply", h.0 as isize, || layout::apply(h));
         return paint::store(h, cached.filter(|_| !stale));
     }
+    if done && view(h, |v| std::mem::take(&mut v.stale)) == Some(true) {
+        paint::render_at(h, layout::origin(h, &f, size), size);
+        return;
+    }
     let Some(frame) = cached.or_else(|| crate::perf::span("tick.draw", h.0 as isize, || paint::draw(h, open).map(|(fr, _)| fr))) else {
         return;
     };
@@ -125,8 +129,5 @@ pub(super) fn tick(h: HWND) {
     match done {
         true => paint::store(h, Some(frame)),
         false => view(h, |v| v.frame = Some(frame)).unwrap_or_default(),
-    }
-    if done && view(h, |v| std::mem::take(&mut v.stale)) == Some(true) {
-        paint::render(h);
     }
 }

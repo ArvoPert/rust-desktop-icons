@@ -228,4 +228,13 @@ pub enum T {
     WhatsNew,
     Borderless,
     DBorderless,
+    ImportSamePc,
+    KeyTaken,
+    ErrClipboard,
+    ErrFenceWindow,
+    KeyUnavailable,
+    FolderUnavailable,
+    TooManyTabs,
+    CannotStart,
+    DragDrop,
 }

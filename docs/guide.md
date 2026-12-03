@@ -9,11 +9,12 @@ and **Appearance → Reset to default** makes it follow Settings again.
 | Action | How |
 | --- | --- |
 | Create a fence | Tray icon → **New fence**, right-click the desktop → **Create an RDI fence**, or right-click a fence |
-| Portal fence (shows a folder) | Tray icon → **New portal fence…**, or right-click the desktop → **Create an RDI portal fence…** |
+| Portal fence (shows a folder) | Tray icon → **New portal fence…**, or right-click the desktop → **Create an RDI portal fence…**; if the folder goes missing, the fence says **Folder unavailable** and reloads once it is back |
 | Rename | Right-click the title |
 | Move / resize | Drag the title bar (on a fence without a title area, touch its top edge to show it) / an edge; fences snap to each other and to whole rows of icons (hold **Alt** to move freely) |
 | Roll up / down | Double-click the title bar: a rolled fence shows only its title and opens on hover |
 | Vertical fence | Right-click → **Behavior** → **Vertical title**, then park it on a screen edge |
+| Automatic height | Settings → Behavior, or right-click → **Behavior** → **Automatic height**: the fence grows and shrinks with its icons; drag its side edges to set the width (on a vertical fence, the height follows its icons too) |
 | Tabs | Right-click → **Tabs**; **Ctrl+Tab** switches; **Filter files…** turns a portal tab into `*.pdf; *.jpg` only |
 | Duplicate | Right-click → **Duplicate**: same look, size and tabs, without the files |
 | Group fences | Right-click → **Behavior** → **Group with**: they move together |

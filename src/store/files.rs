@@ -6,11 +6,19 @@ use std::{
     time::SystemTime,
 };
 use windows::{
-    Win32::Storage::FileSystem::{COPY_FILE_FAIL_IF_EXISTS, CopyFileExW, MOVE_FILE_FLAGS, MoveFileExW},
+    Win32::Storage::FileSystem::{COPY_FILE_FAIL_IF_EXISTS, CopyFileExW, FILE_SHARE_READ, MOVE_FILE_FLAGS, MoveFileExW},
     core::PCWSTR,
 };
 
 const TRIES: usize = 100;
+
+pub fn locked(p: &Path) -> io::Result<(fs::File, Vec<u8>)> {
+    use std::{io::Read, os::windows::fs::OpenOptionsExt};
+    let mut f = fs::OpenOptions::new().read(true).share_mode(FILE_SHARE_READ.0).open(p)?;
+    let mut bytes = vec![];
+    f.read_to_end(&mut bytes)?;
+    Ok((f, bytes))
+}
 
 pub fn unique(dir: &Path, name: &OsStr) -> PathBuf {
     unique_by(dir, name, |p| p.exists())

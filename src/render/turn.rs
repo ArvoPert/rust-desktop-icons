@@ -19,6 +19,9 @@ pub fn blit_fit(dst: &mut [u32], dw: i32, src: &[u32], (sw, sh): (i32, i32), (x,
         return;
     }
     let (fw, fh) = fit((sw, sh), size);
+    if (fw, fh) == (sw, sh) {
+        return blit(dst, dw, src, sw, (x + (size - fw) / 2, y + (size - fh) / 2));
+    }
     let scaled: Vec<u32> = (0..fh).flat_map(|j| (0..fw).map(move |i| src[((j * sh / fh) * sw + i * sw / fw) as usize])).collect();
     blit(dst, dw, &scaled, fw, (x + (size - fw) / 2, y + (size - fh) / 2));
 }

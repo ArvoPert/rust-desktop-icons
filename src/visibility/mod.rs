@@ -41,8 +41,10 @@ fn show_all(show: bool) {
     }
     let visible = |lv: &HWND| unsafe { IsWindowVisible(*lv) }.as_bool();
     if let Some(lv) = listview().filter(|lv| with(|a| a.cfg.hide_desktop).unwrap_or(true) && keep::live() && visible(lv)) {
+        if let Err(e) = std::fs::write(marker(), b"") {
+            return crate::report::log(&format!("desktop icons left visible: cannot write the marker ({e})"));
+        }
         DESK.store(true, SeqCst);
-        let _ = std::fs::write(marker(), b"");
         let _ = unsafe { ShowWindow(lv, SW_HIDE) };
     }
 }

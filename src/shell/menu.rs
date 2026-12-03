@@ -48,7 +48,7 @@ pub fn build(paths: &[PathBuf], extended: bool) -> Option<Native> {
 
 impl Native {
     pub fn prepend(&self, label: &str, sub: HMENU) {
-        let text = crate::win::wide(label);
+        let text = crate::win::wide(&crate::win::literal(label));
         unsafe {
             let _ = InsertMenuW(self.menu, 0, MF_BYPOSITION | MF_POPUP, sub.0 as usize, windows::core::PCWSTR(text.as_ptr()));
             let _ = InsertMenuW(self.menu, 1, MF_BYPOSITION | MF_SEPARATOR, 0, None);
@@ -56,7 +56,7 @@ impl Native {
     }
 
     pub fn prepend_item(&self, label: &str, own: usize) {
-        let text = crate::win::wide(label);
+        let text = crate::win::wide(&crate::win::literal(label));
         let _ = unsafe { InsertMenuW(self.menu, 0, MF_BYPOSITION | MF_STRING, OWN as usize + own, windows::core::PCWSTR(text.as_ptr())) };
     }
 

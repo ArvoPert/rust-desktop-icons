@@ -18,7 +18,7 @@ pub(super) fn enter(h: HWND) {
 fn bar_hover(h: HWND) {
     let paints = read(h, |f| (f.look.bar_hover && !f.rolled) || f.active().portal.is_some()) == Some(true);
     let private = crate::app::with(|a| a.cfg.privacy.hover_paints()) == Some(true);
-    if (paints || private) && !anim::animating(h) {
+    if paints || private {
         super::render(h);
     }
 }
@@ -34,13 +34,22 @@ pub(super) fn check(h: HWND) {
         return;
     }
     let _ = unsafe { KillTimer(Some(h), PEEK) };
-    let shown = view(h, |v| {
+    let (shown, reach) = view(h, |v| {
         (v.inside, v.hold, v.bar_tab, v.labels) = (false, false, None, None);
-        std::mem::take(&mut v.reveal)
-    });
+        (std::mem::take(&mut v.reveal), std::mem::take(&mut v.reach))
+    })
+    .unwrap_or_default();
     anim::start(h);
+    let grown = reach > 0
+        && super::fence_of(h).is_some_and(|f| {
+            let r = window_rect(h);
+            layout::size(h, &f) != (r.right - r.left, r.bottom - r.top)
+        });
+    if grown && !anim::animating(h) {
+        return layout::apply(h);
+    }
     bar_hover(h);
-    if shown == Some(true) && !anim::animating(h) {
+    if shown {
         render(h);
     }
 }
@@ -56,7 +65,7 @@ pub(super) fn reveal(h: HWND, p: (i32, i32)) {
         let next = if v.reveal { full.along_bar(p).is_some() } else { edge };
         std::mem::replace(&mut v.reveal, next) != next
     });
-    if changed == Some(true) && !anim::animating(h) {
+    if changed == Some(true) {
         render(h);
     }
 }

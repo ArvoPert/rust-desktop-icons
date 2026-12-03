@@ -7,6 +7,12 @@ use crate::{
 };
 use windows::Win32::{Foundation::HWND, UI::Input::KeyboardAndMouse::*};
 
+fn copy(sel: &[std::path::PathBuf], cut: bool) {
+    if !clip::set(sel, cut) {
+        crate::report::alert(crate::i18n::T::ErrClipboard, "");
+    }
+}
+
 fn paste(h: HWND) {
     let (Some((files, cut)), Some(f)) = (clip::get(), fence_of(h)) else { return };
     let t = &super::browse::tab(h, f.active().clone());
@@ -44,12 +50,8 @@ pub(super) fn handle(h: HWND, vk: u16) -> bool {
         VK_ESCAPE => select::replace(h, Default::default()),
         VK_A if ctrl => select::all(h),
         VK_F if ctrl => super::filter::toggle(h),
-        VK_C if ctrl && !sel.is_empty() => {
-            clip::set(&sel, false);
-        }
-        VK_X if ctrl && !sel.is_empty() => {
-            clip::set(&sel, true);
-        }
+        VK_C if ctrl && !sel.is_empty() => copy(&sel, false),
+        VK_X if ctrl && !sel.is_empty() => copy(&sel, true),
         VK_V if ctrl => paste(h),
         VK_APPS | VK_F10 if (k == VK_APPS || shift) && !sel.is_empty() => {
             peek::keep_open(h, || native::show(h, &sel, cursor_pos()));

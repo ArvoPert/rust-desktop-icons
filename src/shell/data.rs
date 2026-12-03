@@ -36,7 +36,12 @@ pub fn items<T: Interface>(paths: &[PathBuf], handler: &windows::core::GUID) -> 
 pub fn set_global(obj: &IDataObject, cf: u16, bytes: &[u8]) -> bool {
     unsafe {
         let Ok(g) = GlobalAlloc(GMEM_MOVEABLE, bytes.len()) else { return false };
-        std::ptr::copy_nonoverlapping(bytes.as_ptr(), GlobalLock(g) as *mut u8, bytes.len());
+        let at = GlobalLock(g) as *mut u8;
+        if at.is_null() {
+            let _ = GlobalFree(Some(g));
+            return false;
+        }
+        std::ptr::copy_nonoverlapping(bytes.as_ptr(), at, bytes.len());
         let _ = GlobalUnlock(g);
         let medium = STGMEDIUM { tymed: TYMED_HGLOBAL.0 as u32, u: STGMEDIUM_0 { hGlobal: g }, ..Default::default() };
         let ok = obj.SetData(&format(cf), &medium, true).is_ok();

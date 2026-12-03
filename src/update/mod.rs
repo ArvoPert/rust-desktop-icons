@@ -4,7 +4,7 @@ pub mod notes;
 mod release;
 
 pub use install::install;
-pub use release::{Release, permille};
+pub use release::{PACKAGE, Release, permille};
 use std::{env, error::Error, fs, io::Write, path::PathBuf};
 
 pub type Res<T> = Result<T, Box<dyn Error>>;
@@ -35,23 +35,37 @@ pub fn check() -> Res<Option<Release>> {
     Ok(Some(rel))
 }
 
+pub fn source() -> PathBuf {
+    crate::store::root().join("installer")
+}
+
 pub fn clean() {
-    for e in fs::read_dir(env::temp_dir()).into_iter().flatten().flatten() {
-        let name = e.file_name().to_string_lossy().to_lowercase();
-        if name.starts_with("rust-desktop-icons-") && name.ends_with(".msi") {
+    if cfg!(debug_assertions) {
+        return;
+    }
+    let current = current();
+    for e in [env::temp_dir(), source()].iter().flat_map(fs::read_dir).flatten().flatten() {
+        if release::stale(&e.file_name().to_string_lossy(), &current) {
             let _ = fs::remove_file(e.path());
         }
     }
 }
 
-pub fn download(rel: &Release, progress: impl FnMut(u64, u64)) -> Res<PathBuf> {
+pub fn download(rel: &Release, progress: impl FnMut(u64, u64)) -> Res<(PathBuf, fs::File)> {
     let sum = String::from_utf8(net::get(&rel.sum, 1024)?)?;
     let msi = net::stream(&rel.msi, MAX_MSI, progress)?;
     if !release::verify(&msi, &sum) {
         return Err("checksum mismatch".into());
     }
-    let nonce = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_nanos());
-    let path = env::temp_dir().join(format!("rust-desktop-icons-{}-{}-{nonce}.msi", rel.label(), std::process::id()));
+    fs::create_dir_all(source())?;
+    let path = source().join(release::package(&rel.label()));
+    let _ = fs::remove_file(&path);
     fs::OpenOptions::new().write(true).create_new(true).open(&path)?.write_all(&msi)?;
-    Ok(path)
+    let (held, bytes) = crate::store::locked(&path)?;
+    if !release::verify(&bytes, &sum) {
+        drop(held);
+        let _ = fs::remove_file(&path);
+        return Err("checksum mismatch".into());
+    }
+    Ok((path, held))
 }

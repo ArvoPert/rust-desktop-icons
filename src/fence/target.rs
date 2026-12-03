@@ -188,7 +188,11 @@ pub(super) fn register(h: HWND) {
     }
     .into();
     if let Err(e) = unsafe { RegisterDragDrop(h, &target) } {
-        crate::report::log(&format!("drag and drop unavailable on a fence: {e}"));
+        static TOLD: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+        match TOLD.swap(true, std::sync::atomic::Ordering::Relaxed) {
+            false => crate::report::cannot_start(crate::i18n::T::DragDrop, &e.to_string()),
+            true => crate::report::log(&format!("drag and drop unavailable on a fence: {e}")),
+        }
     }
 }
 

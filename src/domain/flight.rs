@@ -67,6 +67,7 @@ impl Flight {
         self.out = None;
     }
 
+    #[cfg(test)]
     pub fn pending(&self) -> Option<(u32, u64)> {
         self.out.as_ref().map(|o| (o.before, o.wait))
     }

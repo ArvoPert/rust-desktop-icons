@@ -32,7 +32,7 @@ pub struct App {
     fonts: Vec<(i32, HFONT)>,
     glyphs: Vec<(char, HBITMAP)>,
     pub taskbar: u32,
-    pub seen: HashSet<PathBuf>,
+    pub seen: Option<HashSet<PathBuf>>,
     pub desk: Option<shell::Watch>,
     pub panel: Option<settings::Panel>,
     pub dialog: Option<crate::dialog::Dialog>,
@@ -49,7 +49,7 @@ impl App {
             fonts: vec![],
             glyphs: vec![],
             taskbar,
-            seen: HashSet::new(),
+            seen: None,
             desk: None,
             panel: None,
             dialog: None,
@@ -181,6 +181,7 @@ pub fn run() {
         register_verb();
         crate::visibility::recover();
         crate::visibility::hotkeys::register();
+        crate::visibility::hotkeys::warn();
         crate::visibility::sync_dblclick();
         crate::visibility::privacy::sync(false);
         tray::launch(tray, ask);

@@ -20,8 +20,7 @@ fn effect_format() -> u16 {
 pub fn set(paths: &[PathBuf], cut: bool) -> bool {
     let Some(obj) = data::object(paths) else { return false };
     let effect = if cut { DROPEFFECT_MOVE.0 } else { DROPEFFECT_COPY.0 };
-    data::set_global(&obj, effect_format(), &effect.to_le_bytes());
-    unsafe { OleSetClipboard(&obj).is_ok() }
+    data::set_global(&obj, effect_format(), &effect.to_le_bytes()) && unsafe { OleSetClipboard(&obj).is_ok() }
 }
 
 pub fn get() -> Option<(Vec<PathBuf>, bool)> {

@@ -87,7 +87,10 @@ fn perform(h: HWND, act: rows::Act) {
         }
         Chameleon => restyle(|l| l.chameleon ^= true),
         Home => restyle(|l| l.home ^= true),
-        List => restyle(|l| l.list ^= true),
+        List => {
+            restyle(|l| l.list ^= true);
+            crate::fence::reload_all();
+        }
         Labels => restyle(|l| l.labels ^= true),
         LabelSize => {
             if let Some(s) =
@@ -157,6 +160,7 @@ fn perform(h: HWND, act: rows::Act) {
             if crate::report::confirm(h, T::ConfirmApplyAll) {
                 change(|c| c.reset_look(None));
                 crate::fence::restyle_all();
+                crate::fence::reload_all();
             }
         }
         KeepOnDesktop => keep::toggle(),
@@ -191,7 +195,9 @@ fn perform(h: HWND, act: rows::Act) {
             visibility::reveal();
         }
         ResetKey(s) => {
-            visibility::hotkeys::set(s, s.default_key());
+            if !visibility::hotkeys::set(s, s.default_key()) {
+                taken(s, s.default_key());
+            }
         }
         Key(s) => {
             visibility::hotkeys::suspend();
@@ -233,5 +239,12 @@ pub(super) fn click(h: HWND, i: usize, offset: i32) {
     if let Some(act) = with(|a| rows::build(a, a.panel.as_ref().map_or(0, |p| p.page)).get(i).and_then(pick)).flatten() {
         crate::undo::step(|| perform(h, act));
         refresh();
+    }
+}
+
+pub(super) fn taken(s: crate::domain::hotkey::Slot, k: Option<crate::domain::hotkey::Hotkey>) {
+    let other = with(|a| a.cfg.holder(s, k).map(|o| a.t(crate::i18n::slot(o)).to_string())).flatten();
+    if let Some(name) = other {
+        crate::report::tell(T::KeyTaken, &name);
     }
 }

@@ -120,3 +120,14 @@ pub fn adapt_label(a: &App, m: Adapt) -> &'static str {
         Adapt::Remember => T::ScreenRemember,
     })
 }
+
+pub(super) fn slot(s: Slot) -> (T, T, char) {
+    let (desc, glyph) = match s {
+        Slot::Peek => (T::DPeekKey, g::KEYBOARD),
+        Slot::Search => (T::DSearchKey, g::SEARCH),
+        Slot::HideAll => (T::DHideKey, g::HIDE),
+        Slot::NewFence => (T::DNewKey, g::ADD),
+        Slot::Settings => (T::DSettingsKey, g::SETTINGS),
+    };
+    (crate::i18n::slot(s), desc, glyph)
+}

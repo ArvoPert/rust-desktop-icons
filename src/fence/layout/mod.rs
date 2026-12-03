@@ -1,16 +1,20 @@
-use super::{BORDER, cell, fence_of, flagged, label_font, metrics, read, render, update, view, xy};
+use super::{BORDER, cell, fence_of, flagged, read, render, update, view, xy};
 use crate::{
-    app::{App, with},
+    app::App,
     domain::{
         Fence, Zone, anim,
-        columns::Mode,
-        grid::{self, Flow},
+        grid::Flow,
         side::{self, Geo, Side},
         zone,
     },
     win::*,
 };
 use windows::Win32::{Foundation::*, UI::WindowsAndMessaging::*};
+
+mod extent;
+
+pub(super) use extent::{chrome, margin, tail};
+use extent::{fit, floored, length};
 
 const MARGIN: i32 = 16;
 const GAP: i32 = 4;
@@ -49,45 +53,9 @@ pub(super) fn flow(a: &mut App, h: HWND, w: i32, c: cell::Cell) -> Option<Flow> 
     Some(Flow { w, cell: c.h, cw: c.w, n: v.items.len(), align: if v.side == Side::Right { align.mirrored() } else { align } })
 }
 
-pub(super) fn chrome(h: HWND, vertical: bool) -> i32 {
-    (if borderless(h) { 0 } else { bar(h) }) + scale(h, GAP + if vertical { 4 } else { EDGE })
-}
-
-pub(super) fn tail(a: &mut App, h: HWND, w: i32, (cell, icon): (i32, i32)) -> i32 {
-    let s = |v| scale(h, v);
-    if a.fence_of(h).is_some_and(|f| f.mode() != Mode::Icons) {
-        return cell + s(GAP);
-    }
-    let font = a.fence_of(h).is_some_and(|f| f.look.labels).then(|| label_font(a, h));
-    let square = cell::Cell::square(cell);
-    let width = cell::label_width(square, s);
-    let names: Vec<i32> = a.view(h).map_or(vec![], |v| {
-        let row = grid::last_row(v.items.len(), w, cell);
-        v.items[row].iter().map(|it| font.map_or(0, |f| crate::layered::measure(f, &it.name, width, cell::LABEL))).collect()
-    });
-    cell::content(square, icon, names.into_iter(), s) + s(GAP + cell::TOP - EDGE)
-}
-
-fn fit(h: HWND, f: &Fence, max: i32) -> i32 {
-    let n = view(h, |v| v.items.len()).unwrap_or(0);
-    let (m, min) = (metrics(h), scale(h, Fence::MIN.1));
-    let cell = m.0;
-    let icons = f.mode() == Mode::Icons;
-    match (f.vertical, f.look.auto_height && !(f.vertical && !icons)) {
-        (false, false) => f.h,
-        (true, false) => f.w,
-        (false, true) => {
-            let tail = with(|a| tail(a, h, f.w, m)).unwrap_or(cell);
-            let chrome = chrome(h, false) + super::modes::head(h);
-            grid::fit(n, super::shape(h, f.w).span(f.w), (cell, tail), chrome, (min, max))
-        }
-        (true, true) => grid::fit_cols(n, f.h, cell, chrome(h, true), (min, max)),
-    }
-}
-
 fn spot(h: HWND, f: &Fence) -> (i32, (i32, i32)) {
     let t = bar(h);
-    let (w, ht) = if f.vertical { (t, f.h) } else { (f.w, t) };
+    let (w, ht) = if f.vertical { (t, length(h, f)) } else { (f.w, t) };
     let work = work_area(&RECT { left: f.x, top: f.y, right: f.x + w, bottom: f.y + ht });
     if f.vertical { (f.x, (work.left, work.right)) } else { (f.y, (work.top, work.bottom)) }
 }
@@ -108,20 +76,15 @@ pub(super) fn reorient(h: HWND, f: &Fence) {
 pub(super) fn full(h: HWND, f: &Fence) -> i32 {
     let (pos, (lo, hi)) = spot(h, f);
     let room = if side(h).far() { pos + bar(h) - lo } else { hi - pos };
-    let fit = fit(h, f, room - scale(h, MARGIN));
-    view(h, |v| {
-        v.floor = if f.rolled && v.unroll > 0. { v.floor.max(fit) } else { 0 };
-        v.floor.max(fit)
-    })
-    .unwrap_or(fit)
+    floored(h, f, fit(h, f, room - scale(h, MARGIN)), |_| false, |v| &mut v.floor)
 }
 
-fn shape(f: &Fence, extent: i32) -> (i32, i32) {
-    if f.vertical { (extent, f.h) } else { (f.w, extent) }
+fn shape(h: HWND, f: &Fence, extent: i32) -> (i32, i32) {
+    if f.vertical { (extent, length(h, f)) } else { (f.w, extent) }
 }
 
 pub(super) fn open_size(h: HWND, f: &Fence) -> (i32, i32) {
-    shape(f, full(h, f))
+    shape(h, f, full(h, f))
 }
 
 pub(super) fn size(h: HWND, f: &Fence) -> (i32, i32) {
@@ -131,9 +94,9 @@ pub(super) fn size(h: HWND, f: &Fence) -> (i32, i32) {
 pub(super) fn sizes(h: HWND, f: &Fence) -> ((i32, i32), (i32, i32)) {
     let ((p, opening), full) = (progress(h, f), full(h, f));
     if let Some((from, q)) = view(h, |v| v.grow).flatten() {
-        return (shape(f, full.max(from)), shape(f, anim::between(from, full, q)));
+        return (shape(h, f, full.max(from)), shape(h, f, anim::between(from, full, q)));
     }
-    (shape(f, full), shape(f, anim::height(bar(h), full, p, opening)))
+    (shape(h, f, full), shape(h, f, anim::height(bar(h), full, p, opening)))
 }
 
 pub(super) fn origin(h: HWND, f: &Fence, (w, ht): (i32, i32)) -> (i32, i32) {
@@ -199,12 +162,14 @@ pub(super) fn persist(h: HWND) {
         _ => (r.left, r.top),
     };
     let (w, ht) = (r.right - r.left, r.bottom - r.top);
+    let folded = view(h, |v| v.unroll < 1.).unwrap_or(true);
     update(h, |f| {
         (f.x, f.y) = (x, y);
+        let keep = (f.rolled && folded) || (f.auto_height() && !f.vertical);
         let (along, across) = if f.vertical { (&mut f.h, &mut f.w) } else { (&mut f.w, &mut f.h) };
         let (len, ext) = if f.vertical { (ht, w) } else { (w, ht) };
         *along = len;
-        if !f.rolled && !f.look.auto_height {
+        if !keep {
             *across = ext;
         }
     });
@@ -216,12 +181,16 @@ pub(super) fn hit(h: HWND, lp: LPARAM) -> u32 {
     let (r, (x, y)) = (window_rect(h), xy(lp));
     let g = geo(h, (r.right - r.left, r.bottom - r.top));
     let (size, p) = g.canonical((x - r.left, y - r.top));
-    let f = read(h, |f| (f.locked, f.look.auto_height, f.rolled));
+    let f = read(h, |f| (f.locked, f.auto_height().then_some(f.vertical), f.rolled));
     let folded = f.is_some_and(|(_, _, rolled)| view(h, |v| v.unroll).unwrap_or(if rolled { 0. } else { 1. }) < 1.);
     let z = zone(size, p, scale(h, BORDER), g.bar, folded);
     let z = match f {
         Some((true, _, _)) => z.fixed(),
-        Some((_, true, _)) => z.width_only(),
+        Some((_, Some(true), _)) => match z.across_only() {
+            Zone::Client if z != Zone::Client && (folded || p.1 < g.bar) => Zone::Caption,
+            a => a,
+        },
+        Some((_, Some(false), _)) => z.width_only(),
         _ => z,
     };
     match g.side.zone(z) {

@@ -83,6 +83,17 @@ pub fn verify(data: &[u8], sum: &str) -> bool {
     sum.split_whitespace().next().is_some_and(|s| s.eq_ignore_ascii_case(&hex))
 }
 
+pub const PACKAGE: &str = "rust-desktop-icons-";
+
+pub fn package(version: &str) -> String {
+    format!("{PACKAGE}{version}-x64.msi")
+}
+
+pub fn stale(name: &str, current: &str) -> bool {
+    let name = name.to_lowercase();
+    name.starts_with(PACKAGE) && name.ends_with(".msi") && !name.starts_with(&format!("{PACKAGE}{current}-"))
+}
+
 pub fn permille(done: u64, total: u64) -> u32 {
     (done.min(total) * 1000).checked_div(total).unwrap_or(0) as u32
 }
@@ -91,6 +102,16 @@ pub fn permille(done: u64, total: u64) -> u32 {
 mod tests {
     use super::*;
     use serde_json::json;
+
+    #[test]
+    fn only_installers_of_other_versions_are_stale() {
+        assert_eq!(package("1.4.1"), "rust-desktop-icons-1.4.1-x64.msi");
+        assert!(!stale(&package("1.4.1"), "1.4.1") && !stale("Rust-Desktop-Icons-1.4.1-6956-17.msi", "1.4.1"));
+        assert!(
+            stale(&package("1.4.0"), "1.4.1") && stale(&package("1.4.10"), "1.4.1") && stale("rust-desktop-icons-1.4.0-1-2.MSI", "1.4.1")
+        );
+        assert!(!stale("rust-desktop-icons-1.4.0.log", "1.4.1") && !stale("other-1.4.0.msi", "1.4.1"));
+    }
 
     #[test]
     fn versions() {

@@ -26,6 +26,10 @@ pub fn export(c: &Config, machine: Option<&str>) -> serde_json::Result<Vec<u8>> 
     })
 }
 
+pub fn is_export(bytes: &[u8]) -> bool {
+    serde_json::from_slice::<serde_json::Value>(super::config::unbom(bytes)).is_ok_and(|v| v.get("fences").is_some_and(|f| f.is_array()))
+}
+
 pub fn machine_of(bytes: &[u8]) -> Option<String> {
     #[derive(Deserialize)]
     struct Stamp {
@@ -97,6 +101,13 @@ impl Config {
 mod tests {
     use super::*;
     use crate::domain::{Fence, Look};
+
+    #[test]
+    fn only_a_config_with_fences_is_a_backup() {
+        let ok = export(&Config::default(), Some("abc")).unwrap();
+        assert!(is_export(&ok) && is_export(&[[0xEF, 0xBB, 0xBF].as_slice(), &ok].concat()));
+        assert!(!is_export(br#"{"name": "pkg", "version": "1.0.0"}"#) && !is_export(br#"{"fences": 3}"#) && !is_export(b"[]"));
+    }
 
     #[test]
     fn import_keeps_machine_state() {

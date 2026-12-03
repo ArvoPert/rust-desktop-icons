@@ -20,6 +20,12 @@ use windows::{
     core::*,
 };
 
+mod dialogs;
+mod menus;
+
+pub use dialogs::*;
+pub use menus::*;
+
 pub fn wide(s: &str) -> Vec<u16> {
     s.encode_utf16().chain([0]).collect()
 }
@@ -123,7 +129,29 @@ pub fn now_ms() -> f64 {
     qpc_ms(t)
 }
 
+pub fn elevated() -> bool {
+    use windows::Win32::{
+        Security::{GetTokenInformation, TOKEN_ELEVATION, TOKEN_QUERY, TokenElevation},
+        System::Threading::{GetCurrentProcess, OpenProcessToken},
+    };
+    static ELEVATED: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    *ELEVATED.get_or_init(|| unsafe {
+        let mut token = HANDLE::default();
+        if OpenProcessToken(GetCurrentProcess(), TOKEN_QUERY, &mut token).is_err() {
+            return false;
+        }
+        let (mut e, mut n) = (TOKEN_ELEVATION::default(), 0);
+        let size = size_of::<TOKEN_ELEVATION>() as u32;
+        let ok = GetTokenInformation(token, TokenElevation, Some(&mut e as *mut _ as *mut _), size, &mut n).is_ok();
+        let _ = CloseHandle(token);
+        ok && e.TokenIsElevated != 0
+    })
+}
+
 pub fn allow(h: HWND, messages: &[u32]) {
+    if !elevated() {
+        return;
+    }
     for &m in messages {
         let _ = unsafe { ChangeWindowMessageFilterEx(h, m, MSGFLT_ALLOW, None) };
     }
@@ -196,94 +224,5 @@ pub fn keep_bottom(lp: LPARAM) {
     let p = unsafe { &mut *(lp.0 as *mut WINDOWPOS) };
     if (p.flags & SWP_NOZORDER).0 == 0 {
         p.hwndInsertAfter = HWND_BOTTOM;
-    }
-}
-
-pub fn edit_popup(owner: HWND, r: RECT, text: &str, font: HFONT, center: bool) -> Option<HWND> {
-    let align = if center { ES_CENTER } else { ES_LEFT };
-    let style = WS_POPUP | WS_VISIBLE | WS_BORDER | WINDOW_STYLE((align | ES_AUTOHSCROLL) as u32);
-    let (w, ht) = (r.right - r.left, r.bottom - r.top);
-    let ex = WS_EX_TOOLWINDOW | WS_EX_TOPMOST;
-    unsafe {
-        let e = CreateWindowExW(
-            ex,
-            w!("EDIT"),
-            PCWSTR(wide(text).as_ptr()),
-            style,
-            r.left,
-            r.top,
-            w,
-            ht,
-            Some(owner),
-            None,
-            Some(inst()),
-            None,
-        )
-        .ok()?;
-        SendMessageW(e, WM_SETFONT, Some(WPARAM(font.0 as usize)), Some(LPARAM(1)));
-        SendMessageW(e, EM_LIMITTEXT, Some(WPARAM(255)), None);
-        SendMessageW(e, EM_SETSEL, Some(WPARAM(0)), Some(LPARAM(-1)));
-        let _ = SetForegroundWindow(e);
-        let _ = SetFocus(Some(e));
-        Some(e)
-    }
-}
-
-pub fn take_text(e: HWND) -> String {
-    let mut buf = [0u16; 260];
-    let n = unsafe { GetWindowTextW(e, &mut buf) } as usize;
-    unsafe { DestroyWindow(e).ok() };
-    String::from_utf16_lossy(&buf[..n])
-}
-
-pub fn choose_color(h: HWND, init: u32) -> Option<u32> {
-    let mut custom = [COLORREF(0); 16];
-    let mut cc = CHOOSECOLORW {
-        lStructSize: size_of::<CHOOSECOLORW>() as u32,
-        hwndOwner: h,
-        rgbResult: COLORREF(init),
-        lpCustColors: custom.as_mut_ptr(),
-        Flags: CC_RGBINIT | CC_FULLOPEN,
-        ..Default::default()
-    };
-    unsafe { ChooseColorW(&mut cc) }.as_bool().then_some(cc.rgbResult.0 & 0xFF_FFFF)
-}
-
-pub fn msgbox(h: Option<HWND>, text: &str, style: MESSAGEBOX_STYLE, rtl: bool) -> MESSAGEBOX_RESULT {
-    let flags = if rtl { style | MB_RTLREADING | MB_RIGHT } else { style };
-    unsafe { MessageBoxW(h, PCWSTR(wide(text).as_ptr()), w!("Rust Desktop Icons"), flags | MB_SETFOREGROUND) }
-}
-
-pub fn menu() -> HMENU {
-    unsafe { CreatePopupMenu().unwrap_or_default() }
-}
-
-pub fn item(m: HMENU, id: usize, text: &str, checked: bool) {
-    let label = if checked { format!("{text}\t\u{2713}") } else { text.to_string() };
-    unsafe { AppendMenuW(m, MF_STRING, id, PCWSTR(wide(&label).as_ptr())).ok() };
-}
-
-pub fn icon(m: HMENU, item: u32, by_position: bool, bmp: HBITMAP) {
-    let info = MENUITEMINFOW { cbSize: size_of::<MENUITEMINFOW>() as u32, fMask: MIIM_BITMAP, hbmpItem: bmp, ..Default::default() };
-    unsafe { SetMenuItemInfoW(m, item, by_position, &info).ok() };
-}
-
-pub fn submenu(m: HMENU, text: &str, child: HMENU) {
-    unsafe { AppendMenuW(m, MF_POPUP, child.0 as usize, PCWSTR(wide(text).as_ptr())).ok() };
-}
-
-pub fn separator(m: HMENU) {
-    unsafe { AppendMenuW(m, MF_SEPARATOR, 0, PCWSTR::null()).ok() };
-}
-
-pub fn popup(h: HWND, m: HMENU, rtl: bool) -> usize {
-    unsafe {
-        let (x, y) = cursor_pos();
-        let _ = SetForegroundWindow(h);
-        let align = if rtl { TPM_LAYOUTRTL | TPM_RIGHTALIGN } else { TPM_LEFTALIGN };
-        let r = TrackPopupMenu(m, TPM_RETURNCMD | TPM_NONOTIFY | TPM_RIGHTBUTTON | align, x, y, None, h, None);
-        let _ = DestroyMenu(m);
-        let _ = PostMessageW(Some(h), WM_NULL, WPARAM(0), LPARAM(0));
-        r.0 as usize
     }
 }

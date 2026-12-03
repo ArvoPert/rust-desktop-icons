@@ -32,8 +32,9 @@ fn settled(p: &Path) -> bool {
     [m.modified(), m.created()].into_iter().flatten().filter_map(|t| t.elapsed().ok()).all(|age| age >= SETTLE)
 }
 
-fn entries(desk: &Path) -> HashSet<PathBuf> {
-    fs::read_dir(desk).into_iter().flatten().flatten().map(|e| e.path()).collect()
+fn entries(desk: &Path) -> Option<HashSet<PathBuf>> {
+    let list = fs::read_dir(desk).map(|d| d.flatten().map(|e| e.path()).collect());
+    list.map_err(|e| report::log(&format!("auto-sort: cannot list the desktop ({e})"))).ok()
 }
 
 fn movable(p: &Path) -> bool {
@@ -57,10 +58,13 @@ pub fn watch(tray: HWND) {
 pub fn bind(tray: HWND) {
     let Some(desk) = shell::desktop() else { return report::log("auto-sort: no desktop folder") };
     let (seen, w) = (entries(&desk), shell::Watch::new(tray, &desk, WM_DESK));
-    if w.is_none() {
-        report::log("auto-sort: the desktop cannot be watched");
+    if w.is_none() && with(|a| a.cfg.auto_sort) == Some(true) {
+        report::cannot_start(T::AutoSort, &desk.display().to_string());
     }
-    with(|a| (a.seen, a.desk) = (seen, w));
+    with(|a| {
+        a.seen = seen.or(a.seen.take());
+        a.desk = w;
+    });
 }
 
 pub fn changed() {
@@ -68,7 +72,7 @@ pub fn changed() {
 }
 
 pub fn ignore(p: PathBuf) {
-    with(|a| a.seen.insert(p));
+    with(|a| a.seen.as_mut().map(|s| s.insert(p)));
 }
 
 pub fn uncover(paths: &[PathBuf]) -> bool {
@@ -97,8 +101,9 @@ fn sort(tray: bool, all: bool) {
     let Some((cfg, seen)) = with(|a| (a.cfg.clone(), a.seen.clone())) else { return };
     let (mut moved, mut errors, mut pending) = (0, vec![], HashSet::new());
     let pinned = cfg.pin_keys();
-    let loose: Vec<PathBuf> = entries(&desk).into_iter().filter(|p| movable(p) && !pinned.contains(&key(p))).collect();
-    let fresh: Vec<PathBuf> = loose.iter().filter(|p| !seen.contains(*p)).cloned().collect();
+    let Some(listed) = entries(&desk) else { return };
+    let loose: Vec<PathBuf> = listed.into_iter().filter(|p| movable(p) && !pinned.contains(&key(p))).collect();
+    let fresh: Vec<PathBuf> = seen.map_or(vec![], |seen| loose.iter().filter(|p| !seen.contains(*p)).cloned().collect());
     if all || cfg.auto_sort {
         let keep = cfg.keep_on_desktop && keep::live();
         for p in if all { loose } else { fresh.clone() } {
@@ -119,8 +124,9 @@ fn sort(tray: bool, all: bool) {
     if !uncover(&left) {
         pending.extend(left);
     }
-    let now = entries(&desk).into_iter().filter(|p| !pending.contains(p)).collect();
-    with(|a| a.seen = now);
+    if let Some(now) = entries(&desk) {
+        with(|a| a.seen = Some(now.into_iter().filter(|p| !pending.contains(p)).collect()));
+    }
     if tray && !pending.is_empty() {
         tray::timers::set(TIMER, Some(RETRY_MS));
     }

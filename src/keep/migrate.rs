@@ -40,10 +40,14 @@ fn run(job: Job, rebuild: bool) -> Done {
     let mut d = Done { keep: job.keep, rebuild, ..Done::default() };
     for (fence, tab, dir, pins) in job.tabs {
         if job.keep {
-            if fs::read_dir(&dir).is_ok_and(|mut e| e.next().is_some()) {
-                let (moved, errors) = store::evacuate(&dir, &job.desk);
-                d.errors.extend(errors);
-                d.pinned.push((fence, tab, moved.into_iter().map(pin_of).collect()));
+            match fs::read_dir(&dir).map(|mut e| e.next().is_some()) {
+                Ok(true) => {
+                    let (moved, errors) = store::evacuate(&dir, &job.desk);
+                    d.errors.extend(errors);
+                    d.pinned.push((fence, tab, moved.into_iter().map(pin_of).collect()));
+                }
+                Err(e) if e.kind() != std::io::ErrorKind::NotFound => d.errors.push(format!("{} ({e})", dir.display())),
+                _ => {}
             }
             continue;
         }

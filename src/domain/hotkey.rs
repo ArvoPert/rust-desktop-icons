@@ -118,8 +118,12 @@ impl Config {
         }
     }
 
+    pub fn holder(&self, s: Slot, k: Option<Hotkey>) -> Option<Slot> {
+        k.and_then(|_| Slot::ALL.into_iter().find(|o| *o != s && self.key(*o) == k))
+    }
+
     pub fn set_key(&mut self, s: Slot, k: Option<Hotkey>) -> bool {
-        if k.is_some() && Slot::ALL.iter().any(|o| *o != s && self.key(*o) == k) {
+        if self.holder(s, k).is_some() {
             return false;
         }
         *self.slot(s) = k.filter(Hotkey::valid);
@@ -161,6 +165,10 @@ mod tests {
         assert!(Slot::ALL.iter().all(|s| c.key(*s) == s.default_key()));
         assert!(c.set_key(Slot::HideAll, Some(Hotkey { mods: CTRL | ALT, vk: 0x48 })) && c.key(Slot::HideAll).is_some());
         assert!(!c.set_key(Slot::Search, Some(Hotkey::PEEK)) && c.key(Slot::Search) == Some(Hotkey::SEARCH));
+        assert_eq!(
+            (c.holder(Slot::Search, Some(Hotkey::PEEK)), c.holder(Slot::Peek, Some(Hotkey::PEEK)), c.holder(Slot::Search, None)),
+            (Some(Slot::Peek), None, None)
+        );
         assert!(c.set_key(Slot::Search, None) && c.key(Slot::Search).is_none());
         assert!(c.set_key(Slot::Peek, Some(Hotkey::SEARCH)));
         c.search_key = Some(Hotkey::SEARCH);

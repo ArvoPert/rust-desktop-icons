@@ -28,6 +28,7 @@ use windows::{
 };
 
 const BUDGET: usize = 6 << 20;
+const ROOM: usize = 160;
 
 type Scaled = Rc<Vec<u32>>;
 
@@ -48,6 +49,10 @@ impl<K: Hash + Eq + Copy> Lru<K> {
         let (v, t) = self.map.get_mut(k)?;
         *t = self.clock;
         Some(v.clone())
+    }
+
+    fn room_for(&mut self, bytes: usize) {
+        self.budget = self.budget.max(bytes.saturating_mul(ROOM));
     }
 
     fn put(&mut self, k: K, v: Scaled) {
@@ -146,7 +151,11 @@ fn scaled(list: i32, index: i32, (n, px): (i32, i32)) -> Option<Scaled> {
     }
     opaque_if_flat(big.px(), n, (0, 0, n, n));
     let small = Rc::new(shrink(big.px(), (n, n), (px, px)));
-    CACHE.with(|c| c.borrow_mut().put(key, small.clone()));
+    CACHE.with(|c| {
+        let mut c = c.borrow_mut();
+        c.room_for(small.len() * 4);
+        c.put(key, small.clone())
+    });
     Some(small)
 }
 
@@ -186,5 +195,9 @@ mod tests {
         assert!([0, 4, 5].iter().all(|k| c.get(k).is_some()) && [1, 2, 3].iter().all(|k| c.get(k).is_none()));
         c.put(5, px(3));
         assert_eq!(c.used, 28);
+        c.room_for(1);
+        assert_eq!(c.budget, ROOM);
+        c.room_for(0);
+        assert_eq!(c.budget, ROOM);
     }
 }

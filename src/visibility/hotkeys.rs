@@ -34,6 +34,15 @@ pub fn register() {
     FAILED.set(std::array::from_fn(|i| keys[i].is_some_and(|k| !bind(Slot::ALL[i], k))));
 }
 
+pub fn warn() {
+    let taken = |a: &crate::app::App, s: Slot| a.cfg.key(s).map(|k| format!("{} ({})", a.t(crate::i18n::slot(s)), k.label()));
+    let names: Vec<String> =
+        with(|a| Slot::ALL.into_iter().filter(|s| failed(*s)).filter_map(|s| taken(a, s)).collect()).unwrap_or_default();
+    if !names.is_empty() {
+        report::alert(crate::i18n::T::KeyUnavailable, &names.join(", "));
+    }
+}
+
 pub fn failed(s: Slot) -> bool {
     FAILED.get()[s as usize]
 }

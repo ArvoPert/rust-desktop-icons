@@ -90,7 +90,8 @@ pub fn info(p: &Path) -> (i32, Vec<u16>) {
     let w = wide_path(p);
     let flags = SHGFI_SYSICONINDEX | SHGFI_DISPLAYNAME;
     unsafe { SHGetFileInfoW(PCWSTR(w.as_ptr()), FILE_FLAGS_AND_ATTRIBUTES(0), Some(&mut i), size_of::<SHFILEINFOW>() as u32, flags) };
-    (i.iIcon, crate::win::until_nul(&i.szDisplayName).to_vec())
+    let name = crate::win::until_nul(&i.szDisplayName);
+    (i.iIcon, if name.is_empty() { crate::store::name(p).encode_utf16().collect() } else { name.to_vec() })
 }
 
 pub fn open(p: &Path) {

@@ -51,9 +51,13 @@ pub fn visibility(s: Sys) -> Option<u32> {
     reg_dword(HIDE, s.clsid())
 }
 
-pub fn set_visibility(s: Sys, value: Option<u32>) {
+pub fn hide_key() -> String {
+    format!(r"HKCU\{HIDE}")
+}
+
+pub fn set_visibility(s: Sys, value: Option<u32>) -> bool {
     if cfg!(debug_assertions) {
-        return;
+        return true;
     }
     let ok = match value {
         Some(v) => reg_write(HIDE, s.clsid(), REG_DWORD, &v.to_le_bytes()),
@@ -63,4 +67,5 @@ pub fn set_visibility(s: Sys, value: Option<u32>) {
         crate::report::log(&format!("cannot change the desktop visibility of {}", s.clsid()));
     }
     unsafe { SHChangeNotify(SHCNE_ASSOCCHANGED, SHCNF_IDLIST, None, None) };
+    ok
 }

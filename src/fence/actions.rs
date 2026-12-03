@@ -37,6 +37,7 @@ pub(super) fn reset_look(h: HWND) {
     let Some(id) = super::read(h, |f| f.id) else { return };
     crate::app::edit(|a| a.cfg.reset_look(Some(id)));
     super::restyle(h);
+    super::reload(h);
 }
 
 pub(super) fn delete(h: HWND) {
@@ -53,7 +54,7 @@ pub(super) fn delete(h: HWND) {
     }
     crate::app::edit(|a| {
         a.views.retain(|v| v.hwnd != h);
-        a.cfg.fences.retain(|x| x.id != f.id);
+        a.cfg.remove_fence(f.id);
     });
     keep::soon();
     super::system::released(&f.tabs);

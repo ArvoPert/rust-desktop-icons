@@ -7,7 +7,7 @@ use crate::{
     report, shell, store,
     win::*,
 };
-use std::{fs, path::PathBuf};
+use std::path::PathBuf;
 use windows::Win32::{
     Foundation::*,
     Graphics::Gdi::{ClientToScreen, HFONT},
@@ -113,7 +113,7 @@ fn commit_edit(h: HWND, commit: bool) {
                 let result = if dest.exists() && !shell::same_path(&dest, &path) {
                     Err(std::io::Error::from(std::io::ErrorKind::AlreadyExists))
                 } else {
-                    fs::rename(&path, &dest)
+                    store::rename_new(&path, &dest)
                 };
                 match result {
                     Ok(()) => {

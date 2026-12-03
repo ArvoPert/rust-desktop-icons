@@ -4,8 +4,14 @@ use crate::{
         Config,
         system::{HIDDEN, Sys},
     },
-    shell::system::{set_visibility, visibility},
+    shell::system::{hide_key, set_visibility, visibility},
 };
+
+fn apply(s: Sys, value: Option<u32>) {
+    if !set_visibility(s, value) {
+        crate::report::alert(crate::i18n::T::ErrSave, &hide_key());
+    }
+}
 
 pub fn hide(s: Sys) {
     if with(|a| a.cfg.desk_icons.iter().any(|(x, _)| *x == s)) == Some(false) {
@@ -14,7 +20,7 @@ pub fn hide(s: Sys) {
             c.remember(s, prev);
         });
     }
-    set_visibility(s, Some(HIDDEN));
+    apply(s, Some(HIDDEN));
 }
 
 fn forget(s: Sys) -> Option<Option<u32>> {
@@ -24,12 +30,12 @@ fn forget(s: Sys) -> Option<Option<u32>> {
 }
 
 pub fn restore(s: Sys) {
-    set_visibility(s, forget(s).flatten());
+    apply(s, forget(s).flatten());
 }
 
 pub fn show(s: Sys) {
     forget(s);
-    set_visibility(s, Some(0));
+    apply(s, Some(0));
 }
 
 pub fn hide_placed() {
@@ -37,5 +43,7 @@ pub fn hide_placed() {
 }
 
 pub fn restore_all(cfg: &Config) {
-    cfg.placed().into_iter().for_each(|s| set_visibility(s, cfg.original(s)));
+    cfg.placed().into_iter().for_each(|s| {
+        set_visibility(s, cfg.original(s));
+    });
 }

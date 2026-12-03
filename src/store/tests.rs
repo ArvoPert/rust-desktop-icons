@@ -220,3 +220,11 @@ fn a_damaged_config_never_becomes_the_backup() {
     assert_eq!(parse(&d.join("config.json.bak")).map(|c| c.roll_ms), Some(500));
     fs::remove_dir_all(d).unwrap();
 }
+
+#[test]
+fn uninstall_removes_only_app_files_and_kept_installers() {
+    assert!(
+        ["config.json", "config.json.bak", "errors.log", "rdi_hook-ab.dll", "rust-desktop-icons-1.4.1-x64.msi"].iter().all(|n| ours(n))
+    );
+    assert!(!["report.pdf", "rust-desktop-icons-notes.txt", "photo.msi"].iter().any(|n| ours(n)));
+}

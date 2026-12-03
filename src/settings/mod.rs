@@ -135,10 +135,12 @@ fn capture(vk: u16) {
     if vk == VK_ESCAPE.0 {
         return stop_capture();
     }
-    if let (Some(s), Some(k)) = (capturing(), hotkeys::captured(vk))
-        && hotkeys::set(s, k)
-    {
-        stop_capture();
+    if let (Some(s), Some(k)) = (capturing(), hotkeys::captured(vk)) {
+        if crate::undo::step(|| hotkeys::set(s, k)) {
+            stop_capture();
+        } else {
+            act::taken(s, k);
+        }
     }
 }
 

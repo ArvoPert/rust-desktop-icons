@@ -26,7 +26,10 @@ pub(super) fn open(h: HWND, p: &Path, ctrl: bool) {
 }
 
 pub(super) fn enter(h: HWND, p: &Path) {
-    view(h, |v| v.browse.push(p.to_path_buf()));
+    view(h, |v| {
+        super::filter::clear(v);
+        v.browse.push(p.to_path_buf())
+    });
     bind(h);
 }
 
@@ -44,9 +47,14 @@ pub(super) fn left(h: HWND, to: HWND) {
 }
 
 pub(super) fn home(h: HWND) {
-    if view(h, |v| !std::mem::take(&mut v.browse).is_empty()) == Some(true) {
+    if view(h, |v| !std::mem::take(&mut v.browse).is_empty() && unfilter(v)) == Some(true) {
         bind(h);
     }
+}
+
+fn unfilter(v: &mut crate::app::View) -> bool {
+    super::filter::clear(v);
+    true
 }
 
 pub(super) fn folder(p: &Path) -> Option<PathBuf> {
@@ -57,7 +65,7 @@ pub(super) fn folder(p: &Path) -> Option<PathBuf> {
 }
 
 pub(super) fn back(h: HWND) -> bool {
-    let popped = view(h, |v| v.browse.pop().is_some()) == Some(true);
+    let popped = view(h, |v| v.browse.pop().is_some() && unfilter(v)) == Some(true);
     if popped {
         bind(h);
     }

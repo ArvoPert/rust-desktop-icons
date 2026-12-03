@@ -2,6 +2,7 @@ use crate::domain::{
     Kind, Sort,
     columns::{Col, Mode},
     grid::Align,
+    hotkey::Slot,
     icons::{LabelSize, Spacing},
     privacy::Reveal,
     theme::Theme,
@@ -15,7 +16,7 @@ mod table;
 
 use table::S;
 
-const N: usize = 228;
+const N: usize = 237;
 
 pub const LANGS: [(&str, &str); 25] = [
     ("en", "English"),
@@ -44,6 +45,16 @@ pub const LANGS: [(&str, &str); 25] = [
     ("uk", "Українська"),
     ("fa", "فارسی"),
 ];
+
+pub fn slot(s: Slot) -> T {
+    match s {
+        Slot::Peek => T::PeekKey,
+        Slot::Search => T::Search,
+        Slot::HideAll => T::HideAllKey,
+        Slot::NewFence => T::NewFence,
+        Slot::Settings => T::Settings,
+    }
+}
 
 pub fn kind(k: Kind) -> T {
     match k {
@@ -151,7 +162,7 @@ mod tests {
     #[test]
     fn complete_tables() {
         assert!(S.iter().flatten().all(|s| !s.trim().is_empty()));
-        assert_eq!(T::DBorderless as usize, N - 1);
+        assert_eq!(T::DragDrop as usize, N - 1);
     }
 
     #[test]

@@ -27,9 +27,28 @@ fn grid_layout() {
     assert_eq!(flow(5, Align::Left).index_at((10, 10)), Some(0));
     assert_eq!(flow(5, Align::Left).index_at((10, -5)), None);
     assert_eq!((Align::Left.mirrored(), Align::Center.mirrored()), (Align::Right, Align::Center));
-    assert_eq!(max_scroll(7, 250, 100, 80, 80), 140);
-    assert_eq!((max_scroll(7, 250, 100, 80, 50), max_scroll(1, 250, 100, 80, 80), max_scroll(0, 250, 10, 80, 80)), (110, 0, 0));
+    assert_eq!(max_scroll(7, 250, 100, 80, (80, 0)), 140);
+    assert_eq!(
+        (max_scroll(7, 250, 100, 80, (50, 0)), max_scroll(1, 250, 100, 80, (80, 0)), max_scroll(0, 250, 10, 80, (80, 0))),
+        (110, 0, 0)
+    );
     assert_eq!((last_row(7, 250, 80), last_row(6, 250, 80), last_row(2, 250, 80), last_row(0, 250, 80)), (6..7, 3..6, 0..2, 0..0));
+}
+
+#[test]
+fn whole_rows_never_scroll_for_the_bottom_margin_alone() {
+    let (w, cell, tail) = (252, 84, (84 + 6, 6));
+    assert_eq!((max_scroll(9, w, 3 * cell, cell, tail), max_scroll(9, w, 3 * cell + 6, cell, tail)), (0, 0));
+    assert_eq!(max_scroll(9, w, 3 * cell - 1, cell, tail), 7);
+    assert_eq!(max_scroll(10, w, 3 * cell, cell, tail), cell + 6);
+}
+
+#[test]
+fn a_floor_only_grows_while_kept_and_never_hides_the_fit() {
+    let mut floor = 0;
+    assert_eq!((floored(false, &mut floor, 300), floor), (300, 0));
+    assert_eq!((floored(true, &mut floor, 500), floored(true, &mut floor, 200), floor), (500, 500, 500));
+    assert_eq!((floored(false, &mut floor, 200), floor), (200, 0));
 }
 
 #[test]
@@ -40,14 +59,6 @@ fn auto_height() {
     assert_eq!(fit(6, 250, (80, 80), 50, (80, 1000)), 50 + 2 * 80);
     assert_eq!(fit(40, 250, (80, 80), 50, (80, 500)), 500);
     assert_eq!(fit(1, 250, (10, 10), 5, (80, 500)), 80);
-}
-
-#[test]
-fn auto_width() {
-    assert_eq!(fit_cols(5, 250, 80, 40, (60, 1000)), 40 + 2 * 80);
-    assert_eq!(fit_cols(0, 250, 80, 40, (60, 1000)), 40 + 80);
-    assert_eq!(fit_cols(30, 250, 80, 40, (60, 500)), 500);
-    assert_eq!(fit_cols(3, 10, 80, 40, (60, 1000)), 40 + 3 * 80);
 }
 
 #[test]

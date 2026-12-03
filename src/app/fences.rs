@@ -74,7 +74,7 @@ fn open(f: &Fence) -> Vec<String> {
     let dirs: Vec<_> = f.tabs.iter().filter(|t| t.portal.is_none()).map(store::tab_dir).collect();
     let errors = store::ensure(&dirs);
     let Some(h) = fence::create(f) else {
-        report::log(&format!("cannot create the window of fence {}", f.id));
+        report::alert(T::ErrFenceWindow, &f.active().title);
         return errors;
     };
     with(|a| a.views.push(View::new(h, f)));

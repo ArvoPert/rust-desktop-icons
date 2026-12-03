@@ -26,6 +26,19 @@ impl Config {
         Ids { used, next }
     }
 
+    pub fn remove_fence(&mut self, id: u64) {
+        self.fences.retain(|f| f.id != id);
+        self.sanitize_rules();
+    }
+
+    pub fn remove_tab(&mut self, fence: u64, tab: u64) {
+        if let Some(f) = self.fences.iter_mut().find(|f| f.id == fence && f.tabs.len() > 1) {
+            f.tabs.retain(|t| t.id != tab);
+            f.tab = f.tab.min(f.tabs.len() - 1);
+        }
+        self.sanitize_rules();
+    }
+
     pub fn next_id(&self) -> u64 {
         self.ids(&[]).take()
     }
@@ -50,7 +63,30 @@ impl Config {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::domain::{Fence, Look};
+    use crate::domain::{
+        Fence, Look,
+        matching::{Expire, NameRule},
+    };
+
+    #[test]
+    fn removing_a_fence_or_tab_drops_the_rules_that_target_it() {
+        let mut a = Fence::new(1, "A", (0, 0, 100, 100), Look::default());
+        a.tabs.push(Tab { id: 5, expire: Some(Expire { days: 30, fence: 2, tab: 2 }), ..Tab::default() });
+        a.tabs.push(Tab { id: 6, ..Tab::default() });
+        let rule = |f, t| NameRule { pattern: "facture*".into(), fence: f, tab: t };
+        let mut c = Config {
+            fences: vec![a, Fence::new(2, "B", (0, 0, 100, 100), Look::default())],
+            name_rules: vec![rule(2, 2), rule(1, 6)],
+            ..Config::default()
+        };
+        c.remove_tab(1, 6);
+        assert_eq!((c.fences[0].tabs.len(), c.name_rules.len()), (2, 1));
+        c.remove_fence(2);
+        assert_eq!((c.name_rules.len(), c.fences[0].tabs[1].expire, c.next_id()), (0, None, 6));
+        c.remove_tab(1, 1);
+        c.remove_tab(1, 5);
+        assert_eq!(c.fences[0].tabs.len(), 1);
+    }
 
     fn fence(id: u64, tabs: &[(u64, &str)]) -> Fence {
         let tabs = tabs.iter().map(|&(id, title)| Tab { id, title: title.into(), ..Tab::default() }).collect();

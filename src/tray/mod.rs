@@ -69,7 +69,7 @@ pub fn create() -> Option<HWND> {
     register(CLASS, Some(proc));
     let h =
         unsafe { CreateWindowExW(WINDOW_EX_STYLE(0), CLASS, PCWSTR::null(), WS_POPUP, 0, 0, 0, 0, None, None, Some(inst()), None).ok()? };
-    allow(h, &[WM_ASK, WM_TRAY]);
+    allow(h, &[WM_ASK, WM_TRAY, crate::keep::reply()]);
     Some(h)
 }
 
@@ -108,8 +108,8 @@ unsafe extern "system" fn proc(h: HWND, m: u32, wp: WPARAM, lp: LPARAM) -> LRESU
         WM_TRAY if lp.0 as u32 == WM_RBUTTONUP => crate::undo::step(|| menu_at(h)),
         WM_TRAY if lp.0 as u32 == WM_LBUTTONDBLCLK => settings::open(),
         WM_ASK => match wp.0 {
-            1 => launch(h, Ask::Fence),
-            2 => launch(h, Ask::Portal),
+            1 => crate::undo::step(|| launch(h, Ask::Fence)),
+            2 => crate::undo::step(|| launch(h, Ask::Portal)),
             _ => settings::open(),
         },
         WM_COMMAND if (wp.0 >> 16) as u32 == EN_KILLFOCUS => crate::prompt::finish(true),

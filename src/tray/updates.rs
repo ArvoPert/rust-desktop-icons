@@ -21,6 +21,7 @@ static AUTO: AtomicBool = AtomicBool::new(false);
 static BUSY: AtomicBool = AtomicBool::new(false);
 static ASKED: AtomicBool = AtomicBool::new(false);
 static QUEUED: AtomicBool = AtomicBool::new(false);
+static INSTALLING: AtomicBool = AtomicBool::new(false);
 static LATEST: AtomicU32 = AtomicU32::new(0);
 static DISMISSED: Mutex<Option<[u64; 3]>> = Mutex::new(None);
 
@@ -115,6 +116,7 @@ fn later() {
 
 fn install() {
     let (Some(rel), Some(tray)) = (PENDING.with(|p| p.borrow_mut().take()), super::hwnd()) else { return };
+    INSTALLING.store(true, Ordering::Release);
     dialog::progress(Some(0.), t(T::Downloading).replace("{}", "0"));
     let h = tray.0 as isize;
     thread::spawn(move || {
@@ -124,7 +126,7 @@ fn install() {
                 post(h, Msg::Progress);
             }
         };
-        let path = match update::download(&rel, step) {
+        let (path, held) = match update::download(&rel, step) {
             Ok(p) => p,
             Err(e) => {
                 report::log(&format!("update download: {e}"));
@@ -136,8 +138,10 @@ fn install() {
             report::log(&format!("msiexec: {e}"));
             0xFFFF
         });
-        let _ = std::fs::remove_file(&path);
+        drop(held);
+        INSTALLING.store(false, Ordering::Release);
         if !update::installed(code) {
+            let _ = std::fs::remove_file(&path);
             post(h, Msg::InstallFailed(code));
         }
     });
@@ -157,7 +161,11 @@ pub fn received(lp: LPARAM) {
     match m {
         Msg::Current => notice(t(T::UpToDate)),
         Msg::Failed => notice(t(T::UpdateFailed)),
-        Msg::DownloadFailed => notice(t(T::UpdateDownloadFailed)),
+        Msg::DownloadFailed => {
+            INSTALLING.store(false, Ordering::Release);
+            notice(t(T::UpdateDownloadFailed))
+        }
+        Msg::Available(_) if INSTALLING.load(Ordering::Acquire) => {}
         Msg::Available(r) => offer(r),
         Msg::Progress => {
             QUEUED.store(false, Ordering::Release);
@@ -165,6 +173,9 @@ pub fn received(lp: LPARAM) {
             dialog::progress(Some(p as f32 / 1000.), t(T::Downloading).replace("{}", &(p / 10).to_string()));
         }
         Msg::Installing => dialog::progress(None, t(T::Installing)),
-        Msg::InstallFailed(code) => notice(t(T::ErrInstall).replace("{}", &code.to_string())),
+        Msg::InstallFailed(code) => {
+            INSTALLING.store(false, Ordering::Release);
+            notice(t(T::ErrInstall).replace("{}", &code.to_string()))
+        }
     }
 }

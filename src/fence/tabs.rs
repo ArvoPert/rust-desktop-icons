@@ -36,6 +36,9 @@ pub fn bind(h: HWND) {
 }
 
 pub(super) fn at(h: HWND, p: (i32, i32)) -> Option<usize> {
+    if super::filter::active(h) {
+        return None;
+    }
     let (n, g) = (read(h, |f| f.tabs.len())?, layout::geo_now(h));
     g.along_bar(p).filter(|_| n > 1).and_then(|a| grid::split(g.length(), n, a))
 }
@@ -100,6 +103,9 @@ pub(super) fn select(h: HWND, i: usize) {
 }
 
 fn add(h: HWND, portal: Option<PathBuf>) {
+    if read(h, |f| f.tabs.len() >= TABS) == Some(true) {
+        return report::tell(T::TooManyTabs, "");
+    }
     let title = portal.as_ref().and_then(|p| p.file_name()).map(|n| n.to_string_lossy().into_owned());
     let Some(dir) = crate::app::edit(|a| {
         let (id, name) = (a.cfg.next_id(), a.t(T::NewTab));
@@ -155,10 +161,8 @@ pub(super) fn remove(h: HWND) {
             return reload(h);
         }
     }
-    update(h, |f| {
-        f.tabs.retain(|t| t.id != tab.id);
-        f.tab = f.tab.min(f.tabs.len() - 1);
-    });
+    crate::app::change(|c| c.remove_tab(fence, tab.id));
+    layout::apply(h);
     keep::soon();
     super::system::released(std::slice::from_ref(&tab));
     super::browse::forget(h);

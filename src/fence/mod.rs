@@ -1,4 +1,6 @@
 mod actions;
+mod fonts;
+use fonts::{bar_font, label_font, title_font};
 mod anim;
 mod arrange;
 mod browse;
@@ -39,17 +41,13 @@ mod wallpaper;
 mod window;
 
 use crate::{
-    app::{App, View, with},
+    app::{View, with},
     domain::{Fence, TABS, icons},
     win::*,
 };
 use modes::{metrics, shape};
 use windows::{
-    Win32::{
-        Foundation::*,
-        Graphics::Gdi::{FW_NORMAL, FW_SEMIBOLD, HFONT, ScreenToClient},
-        UI::WindowsAndMessaging::*,
-    },
+    Win32::{Foundation::*, Graphics::Gdi::ScreenToClient, UI::WindowsAndMessaging::*},
     core::*,
 };
 
@@ -73,20 +71,8 @@ const RELOAD: usize = 1;
 const PEEK: usize = 2;
 const PREPARE: usize = 5;
 const CARET: usize = 6;
-
-fn title_font(a: &mut App, h: HWND) -> HFONT {
-    bar_font(a, h, FW_SEMIBOLD.0)
-}
-
-fn bar_font(a: &mut App, h: HWND, weight: u32) -> HFONT {
-    let px = a.fence_of(h).map_or(14, |f| f.look.title_size.title_px());
-    a.font(scale(h, px), weight)
-}
-
-fn label_font(a: &mut App, h: HWND) -> HFONT {
-    let px = a.fence_of(h).map_or(12, |f| f.look.label_size.px());
-    a.font(scale(h, px), FW_NORMAL.0)
-}
+const MISSING: usize = 7;
+const MISSING_MS: u32 = 10_000;
 
 fn to_client(h: HWND, (x, y): (i32, i32)) -> (i32, i32) {
     let mut p = POINT { x, y };
@@ -188,7 +174,7 @@ pub unsafe extern "system" fn proc(h: HWND, m: u32, wp: WPARAM, lp: LPARAM) -> L
         WM_NCLBUTTONDOWN
             if wp.0 as u32 == HTCAPTION && (filter::bar_click(h, xy(lp)) || browse::bar_click(h, xy(lp)) || tabs::click(h, xy(lp))) => {}
         WM_NCLBUTTONDOWN => return snap::press(h, xy(lp), || unsafe { DefWindowProcW(h, m, wp, lp) }),
-        WM_NCLBUTTONDBLCLK if wp.0 as u32 == HTCAPTION && !browse::bar_double(h, xy(lp)) => peek::toggle(h),
+        WM_NCLBUTTONDBLCLK if wp.0 as u32 == HTCAPTION && !browse::bar_double(h, xy(lp)) => crate::undo::step(|| peek::toggle(h)),
         WM_NCMOUSEMOVE => {
             track_nc_leave(h);
             peek::enter(h);
@@ -226,7 +212,7 @@ pub unsafe extern "system" fn proc(h: HWND, m: u32, wp: WPARAM, lp: LPARAM) -> L
             }
         }
         WM_MOUSEWHEEL => {
-            let step = wheel(wp) * metrics(h).0 / 120;
+            let step = wheel(wp) * metrics(h).0 / 120 * if layout::side(h) == crate::domain::side::Side::Bottom { -1 } else { 1 };
             view(h, |v| v.scroll -= step);
             render(h);
         }
@@ -251,6 +237,7 @@ pub unsafe extern "system" fn proc(h: HWND, m: u32, wp: WPARAM, lp: LPARAM) -> L
         pacer::WM_FRAME => anim::tick(h),
         WM_TIMER if wp.0 == PREPARE => paint::prepare(h),
         WM_TIMER if wp.0 == CARET => filter::blink(h),
+        WM_TIMER if wp.0 == MISSING => loader::retry(h),
         WM_COMMAND if (wp.0 >> 16) as u32 == EN_KILLFOCUS => edit::finish(h, true),
         _ => return unsafe { DefWindowProcW(h, m, wp, lp) },
     }

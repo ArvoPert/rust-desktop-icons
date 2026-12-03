@@ -7,7 +7,7 @@ use crate::{
 use std::{fs::OpenOptions, io::Write};
 use windows::Win32::{
     Foundation::HWND,
-    UI::WindowsAndMessaging::{IDYES, MB_ICONQUESTION, MB_ICONWARNING, MB_OK, MB_YESNO},
+    UI::WindowsAndMessaging::{IDYES, MB_ICONINFORMATION, MB_ICONQUESTION, MB_ICONWARNING, MB_OK, MB_YESNO},
 };
 
 pub fn rotated(file: &str) -> std::path::PathBuf {
@@ -34,11 +34,29 @@ pub fn confirm(h: HWND, q: T) -> bool {
     with(|a| (a.t(q), a.rtl())).is_some_and(|(q, rtl)| msgbox(Some(h), q, MB_YESNO | MB_ICONQUESTION, rtl) == IDYES)
 }
 
+fn message(k: T, detail: &str) -> (String, bool) {
+    with(|a| (a.t(k).replace("{}", detail), a.rtl())).unwrap_or_else(|| (detail.to_string(), false))
+}
+
 pub fn alert(k: T, detail: &str) {
-    let (text, rtl) = with(|a| (a.t(k).replace("{}", detail), a.rtl())).unwrap_or_else(|| (detail.to_string(), false));
-    log(&text);
+    let (text, rtl) = message(k, detail);
+    shout(&text, rtl);
+}
+
+pub fn cannot_start(name: T, err: &str) {
+    let (text, rtl) = with(|a| (a.t(T::CannotStart).replacen("{}", a.t(name), 1).replacen("{}", err, 1), a.rtl())).unwrap_or_default();
+    shout(&text, rtl);
+}
+
+fn shout(text: &str, rtl: bool) {
+    log(text);
     crate::visibility::end_peek();
-    msgbox(None, &text, MB_OK | MB_ICONWARNING, rtl);
+    msgbox(None, text, MB_OK | MB_ICONWARNING, rtl);
+}
+
+pub fn tell(k: T, detail: &str) {
+    let (text, rtl) = message(k, detail);
+    msgbox(None, &text, MB_OK | MB_ICONINFORMATION, rtl);
 }
 
 pub fn failures(k: T, errors: &[String]) {

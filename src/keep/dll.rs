@@ -9,8 +9,8 @@ use windows::{
     core::HSTRING,
 };
 
-fn intact(p: &Path, digest: &[u8]) -> bool {
-    fs::read(p).is_ok_and(|b| Sha256::digest(&b)[..] == *digest)
+fn intact(p: &Path, digest: &[u8]) -> Option<fs::File> {
+    crate::store::locked(p).ok().filter(|(_, b)| Sha256::digest(b)[..] == *digest).map(|(f, _)| f)
 }
 
 fn write(tmp: &Path, path: &Path, bytes: &[u8]) -> Option<()> {
@@ -29,19 +29,20 @@ fn sweep(dir: &Path, keep: &Path) {
     }
 }
 
-pub fn ensure(dir: &Path, bytes: &[u8]) -> Option<PathBuf> {
+pub fn ensure(dir: &Path, bytes: &[u8]) -> Option<(PathBuf, fs::File)> {
     let digest = Sha256::digest(bytes);
     let hash: String = digest.iter().take(6).map(|b| format!("{b:02x}")).collect();
     let path = dir.join(format!("rdi_hook-{hash}.dll"));
-    if !intact(&path, &digest) {
-        fs::create_dir_all(dir).ok()?;
-        write(&dir.join(format!("rdi_hook-{hash}.tmp")), &path, bytes)?;
-        if !intact(&path, &digest) {
-            return None;
+    let held = match intact(&path, &digest) {
+        Some(f) => f,
+        None => {
+            fs::create_dir_all(dir).ok()?;
+            write(&dir.join(format!("rdi_hook-{hash}.tmp")), &path, bytes)?;
+            intact(&path, &digest)?
         }
-    }
+    };
     sweep(dir, &path);
-    Some(path)
+    Some((path, held))
 }
 
 #[cfg(test)]
@@ -52,12 +53,12 @@ mod tests {
     fn a_damaged_copy_is_rewritten_and_old_ones_go() {
         let dir = std::env::temp_dir().join(format!("rdi-dll-{}", std::process::id()));
         let _ = fs::remove_dir_all(&dir);
-        let path = ensure(&dir, b"one").unwrap();
+        let path = ensure(&dir, b"one").unwrap().0;
         assert_eq!(fs::read(&path).unwrap(), b"one");
         fs::write(&path, b"bad").unwrap();
-        assert_eq!(ensure(&dir, b"one"), Some(path.clone()));
+        assert_eq!(ensure(&dir, b"one").map(|e| e.0), Some(path.clone()));
         assert_eq!(fs::read(&path).unwrap(), b"one", "a copy that does not match is replaced");
-        let next = ensure(&dir, b"two").unwrap();
+        let next = ensure(&dir, b"two").unwrap().0;
         assert_ne!(next, path);
         let left: Vec<PathBuf> = fs::read_dir(&dir).unwrap().flatten().map(|e| e.path()).collect();
         assert_eq!(left, vec![next]);

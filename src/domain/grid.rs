@@ -84,18 +84,17 @@ pub fn extent(n: usize, w: i32, cell: i32, tail: i32) -> i32 {
     (rows(n, w, cell).max(1) - 1) * cell + tail
 }
 
-pub fn max_scroll(n: usize, w: i32, h: i32, cell: i32, tail: i32) -> i32 {
-    if n == 0 { 0 } else { (extent(n, w, cell, tail) - h).max(0) }
+pub fn max_scroll(n: usize, w: i32, h: i32, cell: i32, (tail, margin): (i32, i32)) -> i32 {
+    if n == 0 || extent(n, w, cell, tail - margin) <= h { 0 } else { (extent(n, w, cell, tail) - h).max(0) }
+}
+
+pub fn floored(keep: bool, floor: &mut i32, fit: i32) -> i32 {
+    *floor = if keep { (*floor).max(fit) } else { 0 };
+    (*floor).max(fit)
 }
 
 pub fn fit(n: usize, w: i32, (cell, tail): (i32, i32), chrome: i32, (min, max): (i32, i32)) -> i32 {
     (chrome + extent(n, w, cell, tail)).clamp(min, max.max(min))
-}
-
-pub fn fit_cols(n: usize, len: i32, cell: i32, chrome: i32, (min, max): (i32, i32)) -> i32 {
-    let rows = (len / cell.max(1)).max(1);
-    let cols = (n as i32 + rows - 1) / rows;
-    (chrome + cols.max(1) * cell).clamp(min, max.max(min))
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]

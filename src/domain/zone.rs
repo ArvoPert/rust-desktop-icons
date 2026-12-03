@@ -31,6 +31,16 @@ impl Zone {
             z => z,
         }
     }
+
+    pub fn across_only(self) -> Zone {
+        use Zone::*;
+        match self {
+            Left | Right => Client,
+            TopLeft | TopRight => Top,
+            BottomLeft | BottomRight => Bottom,
+            z => z,
+        }
+    }
 }
 
 pub fn zone((w, h): (i32, i32), (x, y): (i32, i32), border: i32, title: i32, rolled: bool) -> Zone {
@@ -76,6 +86,11 @@ mod tests {
         assert_eq!(z(0, 0, false).width_only(), Zone::Left);
         assert_eq!(z(100, 99, false).width_only(), Zone::Client);
         assert_eq!(z(100, 0, false).width_only(), Zone::Caption);
+        assert_eq!(
+            (z(0, 50, false).across_only(), z(0, 0, false).across_only(), z(199, 99, false).across_only()),
+            (Zone::Client, Zone::Top, Zone::Bottom)
+        );
+        assert_eq!((z(100, 0, false).across_only(), z(100, 99, false).across_only()), (Zone::Top, Zone::Bottom));
         assert_eq!(z(0, 50, false).fixed(), Zone::Client);
         assert_eq!(z(100, 10, false).fixed(), Zone::Caption);
         assert_eq!(z(199, 99, false).fixed(), Zone::Client);

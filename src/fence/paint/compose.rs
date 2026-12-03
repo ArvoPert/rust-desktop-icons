@@ -8,7 +8,10 @@ use crate::{
     shell,
     win::*,
 };
-use windows::Win32::{Foundation::*, Graphics::Gdi::FW_NORMAL};
+use windows::Win32::{
+    Foundation::*,
+    Graphics::Gdi::{DT_CENTER, DT_END_ELLIPSIS, DT_SINGLELINE, DT_VCENTER, FW_NORMAL},
+};
 
 type Shape = ((i32, i32, i32, i32, i32, isize), (i32, i32, i32, i32));
 
@@ -40,12 +43,13 @@ pub(super) fn compose(h: HWND, f: &domain::Fence, ((w, ht), opened): Sizes, open
         let header = columns::Header { spans: &spans, sort, titles };
         let (ft, fi, glyphs, empty) = (title_font(a, h), label_font(a, h), a.icon_font(s(13)), a.t(crate::i18n::T::FilterHint));
         let fq = bar_font(a, h, FW_NORMAL.0);
+        let unavailable = a.t(crate::i18n::T::FolderUnavailable).to_owned();
         let peeking = crate::visibility::peeking();
         let mask =
             a.view(h).map(|v| v.inside).map(|inside| a.cfg.privacy.mask(inside, crate::visibility::privacy::desktop_active(), peeking));
         let mask = mask.unwrap_or_default();
         let flow = layout::flow(a, h, gw, shape)?;
-        let tail = layout::tail(a, h, gw, (cell, icon));
+        let tail = (layout::tail(a, h, gw, (cell, icon)), layout::margin(a, h));
         let v = a.view(h)?;
         let rolled = !open && v.unroll == 0.;
         let view_h = if !open && v.unroll < 1. { opened.view_h() } else { g.view_h() };
@@ -59,8 +63,9 @@ pub(super) fn compose(h: HWND, f: &domain::Fence, ((w, ht), opened): Sizes, open
             .collect();
         frame.clip(rows);
         let named = f.look.labels || !shape.icons();
-        let extra = (mask.names, shape.mode, &spans, sort);
-        let key = (named && (!mask.names || g.head > 0))
+        let gone = (v.missing && v.items.is_empty() && !rolled).then(|| unavailable.encode_utf16().collect::<Vec<u16>>());
+        let extra = (mask.names, shape.mode, &spans, sort, gone.is_some());
+        let key = (named && (!mask.names || g.head > 0) || gone.is_some())
             .then(|| labels_key(&cells, v, ((w, ht, cell, icon, s(100), fi.0 as isize), (bx0, by0, bx1, by1)), extra));
         let cached = key.and_then(|k| v.labels.take().filter(|l| l.key == k));
         let mut dims = vec![];
@@ -70,6 +75,14 @@ pub(super) fn compose(h: HWND, f: &domain::Fence, ((w, ht), opened): Sizes, open
                 frame.text_w(fi, &mut t, &mut r, flags);
                 dims.push((r.left.max(rx0), r.top.max(ry0), r.right.min(rx1), r.bottom.min(ry1)));
             }
+        }
+        if let Some(mut t) = gone.filter(|_| key.is_some() && cached.is_none()) {
+            frame.text_w(
+                fi,
+                &mut t,
+                &mut RECT { left: rx0, top: ry0, right: rx1, bottom: ry1 },
+                DT_CENTER | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS,
+            );
         }
         if g.head > 0 && key.is_some() && cached.is_none() {
             frame.unclip();
@@ -138,10 +151,11 @@ pub(super) fn compose(h: HWND, f: &domain::Fence, ((w, ht), opened): Sizes, open
                 false => frame.layers(l, f.look.label_color.unwrap_or(fg), shade, all),
             }
         }
-        v.labels = labels.filter(|_| v.inside);
+        v.labels = labels.filter(|_| v.inside || v.filter.is_some());
         let field = super::super::filter::field(h, v, empty);
         let hint = v.hover.filter(|_| !named && !mask.names).and_then(|i| v.items.get(i)).map(|it| String::from_utf16_lossy(&it.name));
-        let hint = hint.or_else(|| v.browse.last().map(|p| format!("←  {}", crate::store::name(p))));
+        let hint =
+            hint.or_else(|| v.browse.last().map(|p| format!("←  {}", if mask.names { "•••".into() } else { crate::store::name(p) })));
         if bar
             && g.over
             && let Some((fr, (ox, oy))) = frost

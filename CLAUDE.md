@@ -6,10 +6,11 @@ Open-source Fences 6 alternative for Windows 10/11: customizable desktop rectang
 - **No god files**: one responsibility per module. When a file mixes concerns or grows past ~250 lines (data tables like
   `i18n.rs` excepted), split it into a folder module (`foo/mod.rs` + focused files) before adding more.
 - **Strict DRY**: any logic written twice is factored (helper fn, shared const, `App`/`win` method). Check existing
-  helpers (`win.rs`: `register_with`, `progman`, `keep_bottom`, `work_area_at`, `wheel`, `typed`; `App::fence_of`,
+  helpers (`win/`: `register_with`, `progman`, `keep_bottom`, `work_area_at`, `wheel`, `typed`; `App::fence_of`,
   `Config::fence`, `app::edit`/`app::change` (mutate + save + report), `fence::update`, `layered::popup` (themed popup
   windows: open (sized for the target monitor's DPI)/show/hit/resize/paint/follow_dpi), `tray::timers` (every tray timer
-  id + `set`), `win::edit_popup`/`take_text` (popup text box, used by fence rename and `prompt::ask`)) before writing new code.
+  id + `set`), `win::edit_popup`/`take_text` (popup text box, used by fence rename and `prompt::ask`), `win::literal` (escapes `&` in any
+  menu text), `store::locked` (open read-only, share-read only, + bytes), `grid::floored` (floor that only grows while kept)) before writing new code.
 
 ## Stack
 Rust 2024 (1.98), `windows` 0.62 (raw Win32/GDI), serde/serde_json, ureq 3 (rustls), sha2. MSI via WiX 5.0.2. The CRT is linked statically (`.cargo/config.toml`, `+crt-static`):
@@ -76,8 +77,11 @@ the exe must never import `VCRUNTIME140.dll` (a clean Windows does not have it; 
   `undo.rs` (`step(|| action)` around every user action entry point: fence/tray menus, drop, keys, moves, settings acts, prompts, rules;
   `store::move_into`, `link_into` and item renames note file ops; `undo()` moves files back in reverse (`revert`, unit-tested: never overwrites, skips what is gone, reports locked files) then `adopt(rewind)`; Ctrl+Z via `undo::shortcut`);
   `update/` updater: `release.rs` (pure, tested: GitHub release JSON, versions, notes, checksum, progress), `net.rs` (trusted
-  URLs only, streamed download with progress), `install.rs` (msiexec + relaunch chain; debug builds never install), `mod.rs` check/download (`clean` deletes leftover `%TEMP%
-ust-desktop-icons-*.msi` at startup: a successful install kills the app before it can).
+  URLs only, streamed download with progress), `install.rs` (msiexec + relaunch chain; debug builds never install), `mod.rs` check/download (the MSI is saved as `<data>\installer\rust-desktop-icons-<version>-x64.msi` and re-checked after
+  writing, then held share-read only (`store::locked`) until msiexec returns (msiexec accepts it, checked on Windows 10). Windows
+  Installer records that folder as the install source, which repair and maintenance need (issue #5: error 1706 -> 1603 once the
+  source, a %TEMP% file, was deleted), so `clean` only deletes installers of other versions (`release::stale`, in `installer` and %TEMP%)
+  and uninstall removes the folder; `tray/updates.rs` deletes the file only after a failed install and ignores update checks while `INSTALLING`).
   `tray/updates.rs` drives it: auto (6 h) and manual checks open the themed popup (notes, Install / Later), download progress is
   coalesced (`LATEST` + `QUEUED`, never one message per chunk); a manual check asked during an automatic one gets its answer (`ASKED`), download/checksum failures say so (`UpdateDownloadFailed`). Debug `RDI_FAKE_VERSION=0.0.1` pretends to be old (E2E: `update_e2e`).
 - `dialog/` themed popup (what's new, update available/progress, notices): `layout.rs` pure + tested, `paint.rs`, `mod.rs` window;
@@ -93,14 +97,15 @@ ust-desktop-icons-*.msi` at startup: a successful install kills the app before i
   `rules/` desktop watcher + auto-sort (`mod.rs`; files younger than 10 s are retried later; `put` is the shared mover),
   `rules/age.rs` age rules (tray timer `AGE`: 1 min after start, then hourly; debug `RDI_AGE_MS` shortens it); new desktop files Explorer drops under a
   fence are moved to a free visible cell (`Desk::uncover` with `fence::footprints`, never while a button is down); `prefs.rs` global prefs;
-  `report.rs` errors: `report::alert` (dialog + `errors.log`), `report::log`, panic hook -> `crash.log`;
+  `report.rs` errors: `report::alert` (dialog + `errors.log`), `report::tell` (information, no log), `report::cannot_start(T, err)`
+  (a feature that cannot run: clipboard, drag and drop, auto-sort, hotkeys), `report::log`, panic hook -> `crash.log`;
   `uninstall.rs` (`--uninstall`, run by the MSI on real uninstall only: moves every `fences/*` folder found on disk back to the desktop, never trusting the config,
   and deletes the app folder only once they are gone).
 - `src/keep/` optional "keep files on the desktop" mode (`keep_on_desktop`, off by default): `mod.rs` toggle + migration both ways (`sync`) + `reconcile` (follows renames via file id),
   `migrate.rs` runs the migration (`sync`) on a thread and applies it on the tray thread (`WM_KEEP` -> `finish`),
   `place.rs` drop/paste/rules place files on the Desktop and pin them to a tab, `keeper.rs` hides pinned icons (3 s timer) and restores desktop flags.
   Preferred hiding (like Fences): `inject.rs` loads `hook/` (crate `rdi-hook`, cdylib built by `build.rs` with a nested `cargo build --release`,
-  embedded in the exe and extracted by `keep/dll.rs` to `<data>/hook/rdi_hook-<sha>.dll`, SHA-256 checked before every load, older copies deleted or deleted at reboot) into explorer.exe with `SetWindowsHookExW(WH_GETMESSAGE)` on the
+  embedded in the exe and extracted by `keep/dll.rs` to `<data>/hook/rdi_hook-<sha>.dll`, SHA-256 checked before every load and kept open share-read only (`store::locked`) until the hook is gone, so it cannot be swapped, older copies deleted or deleted at reboot) into explorer.exe with `SetWindowsHookExW(WH_GETMESSAGE)` on the
   desktop thread only. Commands are messages posted to `SHELLDLL_DefView` (wParam = our pid; never do the work inside a sent message: COM refuses
   outgoing calls there); the pinned paths travel through a shared-memory section `Local\RustDesktopIcons.Hide.<pid>` (`hook/src/map.rs`, seqlock,
   stats + `STAGE`, `DONE` = success). In explorer, `view.rs` gets the desktop IShellView (WM_GETISHELLBROWSER, else IShellWindows), `filter.rs` wraps
@@ -140,7 +145,8 @@ ust-desktop-icons-*.msi` at startup: a successful install kills the app before i
   (`drag_out` = OLE drag via SHDoDragDrop with our IDropSource: a drop on the desktop can be cancelled
   for Explorer and handled by the app; the app calls OleInitialize). The keeper never calls Explorer while a mouse button is down.
   E2E helpers shared by the examples live in `examples/support`.
-- `src/fence/` fence window: `mod.rs` proc, `layout.rs` geometry, `items.rs` icons, `paint/` (`mod.rs` render/store/prepare, `compose.rs` one fence frame, `marks.rs` hover/selection tiles, privacy masks, rubber band, scrollbar) + `header.rs` rendering,
+- `src/fence/` fence window: `mod.rs` proc, `fonts.rs`, `layout/` geometry (`mod.rs` shape/apply/persist/hit, `extent.rs` chrome, tail,
+  margin, `fit`, `length`: auto height of a side-bar fence, floored by `View.reach` while the mouse is inside), `items.rs` icons, `paint/` (`mod.rs` render/store/prepare, `compose.rs` one fence frame, `marks.rs` hover/selection tiles, privacy masks, rubber band, scrollbar) + `header.rs` rendering,
   `cell.rs` (`Cell` w/h/mode/name_w/line: icon, label, tile and text flags of one item; list rows put a small icon
   (max 32 px) left of a one-line name; grid helpers get `Cell::span` (columns x row height)), `modes.rs` (`mode`, `metrics`, `shape`, `head`,
   `spans` of the active tab), `detail.rs` (secondary lines: Details columns, Tiles type/size, Content date/size, dimmed in the mask),
@@ -176,7 +182,8 @@ ust-desktop-icons-*.msi` at startup: a successful install kills the app before i
   the fallback if the watch cannot start; shows/hides fences; `show_all` and peek respect it). The double-click hook runs on its own thread
   (a blocked UI thread would make Windows drop a low-level hook). Startup re-shows the desktop icon list only if a previous run died after hiding it (`icons.hidden` marker in the data folder). Typing in a fence while peeking opens `src/search/`
   (`hits.rs` collects items from every view and tab cache, `paint.rs`, topmost layered window, closes on deactivate).
-- Elevated runs: `win::allow` lets Explorer's messages through UIPI (`WM_ASK` from the desktop verbs, `WM_TRAY`, `TaskbarCreated`).
+- Elevated runs: `win::allow` lets Explorer's messages through UIPI (`WM_ASK` from the desktop verbs, `WM_TRAY`, `TaskbarCreated`, the
+  hook DLL's `keep::reply`); it does nothing unless `win::elevated()` (token elevation, cached).
 - `src/prompt.rs`: one-line text prompt (`ask(initial, done)`), owned by the tray window (EN_KILLFOCUS commits), used to rename layouts.
 - `src/settings/` settings window (custom drawn, sidebar of `pages::PAGES` (9 pages); each row can carry a `desc` explanation
   (2 lines max: row heights are fixed) and a `reset` link drawn on its own line, `layout::on_reset` hit test): `rows.rs` `Row`/`Act`/`Ctl`
@@ -184,7 +191,9 @@ ust-desktop-icons-*.msi` at startup: a successful install kills the app before i
   (prompt + menus), `layout.rs` pure row geometry, `paint.rs`, `act.rs`, `mod.rs` window. The Appearance page starts with Theme
   (Default / Glass, `Act::Glass`) then Mode (`T::Theme`, Dark/Light/Auto); the fence menu Appearance ▸ Theme sets `Field::Glass` per fence.
 - Layout E2E: `cargo build && cargo run --example layout_e2e [-- --shots <dir>] [--desktop]` (startup scaling, snapping +
-  guides, grid resize, drop onto a folder; `--desktop` also checks a new file under a fence on the real Desktop).
+  guides, grid resize, drop onto a folder; `--desktop` also checks a new file under a fence on the real Desktop). Side bars and auto
+  height: `side_e2e` (left/right bars, exact rows without a scrollbar, reveal on a borderless side bar, locked fence, horizontal
+  auto height, double-click roll, missing portal folder placeholder).
   Shared example helpers: `examples/support` (`app` launches the debug exe isolated; examples are per-monitor DPI aware (`aware`, called by `app`/`work`) and size fences with `scale`, `wait`/`waited`/`poll`, windows,
   capture), `desk.rs` (desktop view), `input.rs` (SendInput mouse/keyboard). Peek/search/quick hide E2E:
   `cargo run --example peek_e2e [-- --shots <dir>]` (presses keys; uses Win+D when no desktop spot is visible).
@@ -223,6 +232,9 @@ ust-desktop-icons-*.msi` at startup: a successful install kills the app before i
 
 ## Robustness rules
 - Never ignore a user-visible failure: collect errors and call `report::failures`/`report::alert` outside `app::with`.
+  Removing a fence or tab goes through `Config::remove_fence`/`remove_tab` (drops the rules that target it). Imports must pass
+  `domain::backup::is_export`; an export without `machine` asks `T::ImportSamePc`. A shortcut taken by another slot says so
+  (`settings::act::taken`, `Config::holder`); hotkeys another program holds are reported at startup (`hotkeys::warn`).
   Yes/no questions use `report::confirm(h, T)`. After changing `Config.look`, call `fence::restyle_all()`.
 - `store::save` writes `config.json.tmp` + `sync_all` + rename and keeps `config.json.bak`; an unreadable config (`Config::parse`:
   JSON object only, UTF-8 BOM accepted) is renamed `config.json.bad-<ts>` (`Damage::SetAside`); a file that cannot be read (locked, after 2 s of retries) or renamed is
@@ -232,7 +244,9 @@ ust-desktop-icons-*.msi` at startup: a successful install kills the app before i
   DPI) is drawn from the next bigger list and shrunk with `render::shrink` (area average), cached per list/index/size up to 6 MB and
   copied with SetDIBitsToDevice, no GDI object kept). Folder reads + icon lookups run on a thread (`fence/loader.rs`, per-tab generations, one load at a
   time per fence: requests made meanwhile are queued in `View.queued`, a panicking load still posts an empty batch in debug builds only: release uses `panic = "abort"`, so nothing in the loader may panic);
-  each tab has its own change message (`WM_CHANGED + tab index`, `WM_LOADED` sits after that range). Messages never carry a
+  each tab has its own change message (`WM_CHANGED + tab index`, `WM_LOADED` sits after that range). `View.loading` holds the start time of the
+  running load: one older than `STUCK_MS` (30 s) no longer blocks new ones. A portal whose folder is missing sets `View.missing`: the body shows
+  "Folder unavailable" and the `MISSING` timer (10 s) retries until the folder is back (`loader::retry`). Messages never carry a
   pointer in lParam: payloads go through `mail.rs` (process-wide mailbox, key in lParam, unknown keys ignored).
 - Present layered windows outside `app::with` (UpdateLayeredWindow re-enters the window proc).
 - Bar side: `domain/side.rs` (pure, tested) maps between window and canonical grid coordinates for the 4 bar sides
@@ -272,7 +286,10 @@ ust-desktop-icons-*.msi` at startup: a successful install kills the app before i
 - Debug `RDI_TOP=1` makes fences topmost and unowned so screenshots can capture them.
 - A new window starts at the top of the z-order without WM_WINDOWPOSCHANGING, so `fence::create` calls `raise(h, top())` after
   showing it (otherwise a new fence covers open windows until something moves it).
-- Auto height: the last row counts its real content (`cell::content`: icon + measured names), plus a bottom gap equal to the
+- Auto height: `Fence::auto_height()` (top/bottom bars, and side bars in Icons view only). A side-bar auto fence is sized by its
+  width (left/right edges, `Zone::across_only`; `persist` saves the width) and its length follows the content (`extent::length`);
+  a top/bottom-bar one keeps `width_only`. Snapping skips the edges auto height owns. Whole rows never scroll: `grid::max_scroll`
+  ignores the bottom margin (`extent::margin`). The last row counts its real content (`cell::content`: icon + measured names), plus a bottom gap equal to the
   top one (`layout::tail`); `grid::extent`/`max_scroll` use the same tail so there is no leftover scroll. Hover/selection tiles hug their item
   (`cell::tile`, names measured only for highlighted items) so they never run past a short last row.
 - Switching tabs resets `View.scroll` and `View.floor`, so a rolled fence takes the new tab's height (a folder opened inside keeps the floor).

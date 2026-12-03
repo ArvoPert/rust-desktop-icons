@@ -34,6 +34,7 @@ pub fn import(h: HWND) {
     let Some(path) = shell::pick::open_json(h) else { return };
     let parsed = fs::read(&path)
         .map_err(|e| e.to_string())
+        .and_then(|b| if backup::is_export(&b) { Ok(b) } else { Err(path.display().to_string()) })
         .and_then(|b| Config::parse(&b).map(|c| (c, backup::machine_of(&b))).map_err(|e| e.to_string()));
     let (other, from) = match parsed {
         Ok(c) => c,
@@ -42,7 +43,10 @@ pub fn import(h: HWND) {
     if !report::confirm(h, T::ConfirmImport) {
         return;
     }
-    let foreign = backup::foreign(from.as_deref(), shell::machine().as_deref());
+    let foreign = match from {
+        Some(_) => backup::foreign(from.as_deref(), shell::machine().as_deref()),
+        None => !report::confirm(h, T::ImportSamePc),
+    };
     let dirs = if foreign { store::dir_ids() } else { vec![] };
     crate::undo::step(|| adopt(|c| c.import(other, foreign, &dirs)));
 }
@@ -56,7 +60,7 @@ pub fn adopt(make: impl FnOnce(&Config) -> Imported) {
         return;
     };
     if let Some((auto, updates)) = with(|a| (a.cfg.autostart, a.cfg.auto_update)) {
-        shell::set_autostart(auto);
+        crate::prefs::autostart(auto);
         crate::tray::updates::enable(updates);
     }
     let errors: Vec<String> = orphans.iter().flat_map(|t| crate::fence::evacuate(&store::tab_dir(t))).collect();
