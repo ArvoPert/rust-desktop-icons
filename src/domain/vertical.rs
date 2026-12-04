@@ -65,6 +65,8 @@ mod tests {
         assert_eq!(stack(2, 20, (0, 100), Align::Right), vec![60, 80]);
         assert_eq!(stack(10, 20, (0, 100), Align::Left), vec![0, 20, 40, 60, 80]);
         assert_eq!(stack(3, 40, (10, 50), Align::Left), vec![10]);
+        assert_eq!(stack(3, 20, (10, 50), Align::Left), vec![10, 30]);
+        assert_eq!(column("abc", 20, (10, 50), Align::Left), vec![('a', 10), ('…', 30)]);
         assert_eq!(stack(0, 20, (0, 100), Align::Center), Vec::<i32>::new());
         assert_eq!(stack(1, 0, (0, 100), Align::Left), vec![0]);
     }

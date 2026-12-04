@@ -115,8 +115,12 @@ pub fn windows_all(pid: u32, name: &str) -> Vec<HWND> {
     find(pid, name, true)
 }
 
+pub fn trays(pid: u32) -> Vec<HWND> {
+    ["RustDesktopIcons.Tray.dev", "RustDesktopIcons.Tray"].iter().flat_map(|c| windows_all(pid, c)).collect()
+}
+
 pub fn quit(app: &mut Child) {
-    for h in windows_all(app.id(), "RustDesktopIcons.Tray.dev") {
+    for h in trays(app.id()) {
         let _ = unsafe { PostMessageW(Some(h), WM_CLOSE, WPARAM(0), LPARAM(0)) };
     }
     for _ in 0..50 {
@@ -140,7 +144,8 @@ pub fn drawn(h: HWND) -> bool {
 }
 
 pub fn fences(pid: u32) -> Vec<RECT> {
-    windows(pid, "RustDesktopIcons.Fence").into_iter().filter(|h| drawn(*h)).map(rect).collect()
+    let release = !windows_all(pid, "RustDesktopIcons.Tray").is_empty();
+    windows(pid, "RustDesktopIcons.Fence").into_iter().filter(|h| drawn(*h) || release).map(rect).collect()
 }
 
 pub fn on_desktop((x, y): (i32, i32)) -> bool {
@@ -165,7 +170,7 @@ pub fn free_desktop_spot(avoid: &[RECT]) -> Option<(i32, i32)> {
 pub const WM_TRAY: u32 = WM_APP + 1;
 
 pub fn tray(pid: u32, event: u32) {
-    for h in windows_all(pid, "RustDesktopIcons.Tray.dev") {
+    for h in trays(pid) {
         let _ = unsafe { PostMessageW(Some(h), WM_TRAY, WPARAM(0), LPARAM(event as isize)) };
     }
     thread::sleep(Duration::from_millis(400));

@@ -188,4 +188,12 @@ mod tests {
         assert_eq!(r, [160, 100, 360, 300]);
         assert!(g.contains(&Guide { from: (360, 200), to: (370, 200) }), "{g:?}");
     }
+
+    #[test]
+    fn spacing_guides_use_the_nearest_fence_beside_the_dragged_one() {
+        let r = [100, 0, 200, 100];
+        assert_eq!(lines(r, &[[0, 0, 90, 100], [0, 500, 95, 600]], &[10]), vec![Guide { from: (90, 50), to: (100, 50) }]);
+        assert_eq!(lines(r, &[[0, 0, 90, 100], [60, 0, 100, 50]], &[10]).len(), 2);
+        assert_eq!(lines(r, &[[210, 0, 300, 100], [200, 0, 240, 50]], &[10]).len(), 2);
+    }
 }

@@ -52,7 +52,8 @@ mod tests {
         let mut c = Config::default();
         let dirs: Vec<u64> = (1..=100).chain([u64::MAX]).collect();
         let id = c.recover(&dirs, "R", (0, 0)).unwrap();
-        assert_eq!(c.fences.iter().map(|f| (f.id, f.tabs.len(), f.x)).collect::<Vec<_>>(), vec![(id, TABS, 0), (id + 1, 37, 24)]);
+        let placed = c.fences.iter().map(|f| (f.id, f.tabs.len(), f.x, f.y)).collect::<Vec<_>>();
+        assert_eq!(placed, vec![(id, TABS, 0, 0), (id + 1, 37, 24, 24)]);
         assert_eq!((id, c.fences[1].tabs[0].title.as_str()), (101, "R 65"));
         assert_eq!(c.clone().sanitized(), c);
     }

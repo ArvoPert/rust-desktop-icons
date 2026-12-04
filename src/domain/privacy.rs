@@ -81,4 +81,11 @@ mod tests {
         let p: Privacy = serde_json::from_str(r#"{"on": true, "reveal": "Blink"}"#).unwrap();
         assert_eq!((p.on, p.reveal, p.names), (true, Reveal::Hover, true));
     }
+
+    #[test]
+    fn any_single_mask_counts() {
+        let one =
+            [Mask { names: true, ..Mask::default() }, Mask { icons: true, ..Mask::default() }, Mask { titles: true, ..Mask::default() }];
+        assert!(one.iter().all(Mask::any) && !Mask::default().any());
+    }
 }

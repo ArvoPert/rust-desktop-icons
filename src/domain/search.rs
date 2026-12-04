@@ -133,4 +133,9 @@ mod tests {
         assert!(double(Some(c(0, (0, 0))), c(100, (40, 30)), 500, (80, 60)));
         assert!(!double(Some(c(0, (0, 0))), c(100, (41, 0)), 500, (80, 60)) && !double(Some(c(0, (0, 0))), c(100, (0, 31)), 500, (80, 60)));
     }
+
+    #[test]
+    fn every_accented_letter_folds() {
+        assert_eq!(normalize("ÀÁÂÃÄÅ Ç ÈÉÊË ÌÍÎÏ Ñ ÒÓÔÕÖ ÙÚÛÜ ÝŸ"), "aaaaaa c eeee iiii n ooooo uuuu yy");
+    }
 }

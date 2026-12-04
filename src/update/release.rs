@@ -39,7 +39,7 @@ pub fn parse(v: &str) -> Option<[u64; 3]> {
     it.next().is_none().then_some(r)
 }
 
-const NOTES: &str = "release-notes.";
+const TRANSLATED: [&str; 1] = ["fr"];
 
 pub fn from_json(rel: &Value) -> Option<Release> {
     let asset = |suffix: &str| {
@@ -47,21 +47,14 @@ pub fn from_json(rel: &Value) -> Option<Release> {
             .as_str()
             .map(String::from)
     };
-    let sources = rel["assets"]
-        .as_array()
-        .into_iter()
-        .flatten()
-        .filter_map(|a| {
-            let lang = a["name"].as_str()?.strip_prefix(NOTES)?.strip_suffix(".md")?;
-            Some((lang.to_string(), a["browser_download_url"].as_str()?.to_string()))
-        })
-        .collect();
+    let tag = rel["tag_name"].as_str()?;
+    let note = |l: &str| format!("https://raw.githubusercontent.com/{REPO}/{tag}/.github/release-notes.{l}.md");
     Some(Release {
-        version: parse(rel["tag_name"].as_str()?)?,
+        version: parse(tag)?,
         notes: notes(rel["body"].as_str().unwrap_or_default()),
         msi: asset(".msi")?,
         sum: asset(".msi.sha256")?,
-        sources,
+        sources: TRANSLATED.iter().map(|l| (l.to_string(), note(l))).collect(),
         translations: vec![],
     })
 }
@@ -73,6 +66,9 @@ pub fn trusted(url: &str) -> bool {
     let under = match host {
         "github.com" => path.starts_with(&format!("{REPO}/releases/download/")),
         "api.github.com" => path.starts_with(&format!("repos/{REPO}/releases/")),
+        "raw.githubusercontent.com" => {
+            path.starts_with(&format!("{REPO}/v")) && path.contains("/.github/release-notes.") && path.ends_with(".md")
+        }
         _ => false,
     };
     plain && segments && under
@@ -132,12 +128,13 @@ mod tests {
             "body": "## What's new\n- **Fast** `thing`",
             "assets": [
                 {"name": "rust-desktop-icons-0.9.4-x64.msi.sha256", "browser_download_url": format!("{base}a.msi.sha256")},
-                {"name": "rust-desktop-icons-0.9.4-x64.msi", "browser_download_url": format!("{base}a.msi")},
-                {"name": "release-notes.fr.md", "browser_download_url": format!("{base}release-notes.fr.md")}
+                {"name": "rust-desktop-icons-0.9.4-x64.msi", "browser_download_url": format!("{base}a.msi")}
             ]
         });
         let mut r = from_json(&rel).unwrap();
-        assert_eq!(r.sources, vec![("fr".to_string(), format!("{base}release-notes.fr.md"))]);
+        let fr = "https://raw.githubusercontent.com/Flybrow/rust-desktop-icons/v0.9.4/.github/release-notes.fr.md";
+        assert_eq!(r.sources, vec![("fr".to_string(), fr.to_string())]);
+        assert!(r.sources.iter().all(|(_, u)| trusted(u)));
         assert_eq!(r.notes_in("fr").title, "What's new");
         r.translations.push((
             "fr".into(),
@@ -171,6 +168,9 @@ mod tests {
             "https://github.com@evil.io/Flybrow/rust-desktop-icons/releases/download/v1/a.msi",
             "https://github.com:8443/Flybrow/rust-desktop-icons/releases/download/v1/a.msi",
             "https://api.github.com/repos/Flybrow/rust-desktop-icons/issues",
+            "https://raw.githubusercontent.com/Flybrow/rust-desktop-icons/main/src/main.rs",
+            "https://raw.githubusercontent.com/someone/else/v1.0.0/.github/release-notes.fr.md",
+            "https://raw.githubusercontent.com/Flybrow/rust-desktop-icons/v1/../../x/.github/release-notes.fr.md",
             "https://api.github.com/",
             "https://github.com",
             "",

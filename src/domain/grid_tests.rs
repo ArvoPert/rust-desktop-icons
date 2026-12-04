@@ -82,6 +82,8 @@ fn band_selection() {
     assert_eq!(flow(5).in_rect((100, 90, 90, 5)), vec![1, 3]);
     assert_eq!(flow(5).in_rect((0, 0, 4, 4)), Vec::<usize>::new());
     assert_eq!(flow(3).in_rect((0, 0, 250, 300)), vec![0, 1, 2]);
+    let right = flow(5).origin(0).0 + 80;
+    assert_eq!(flow(5).in_rect((right, 5, right + 10, 10)), vec![1]);
 }
 
 #[test]

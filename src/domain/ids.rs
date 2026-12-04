@@ -128,4 +128,12 @@ mod tests {
         assert_eq!((c.fences[0].tabs.len(), c.fences[1].tabs.len()), (TABS, 1));
         assert_eq!(c.next_id(), 101);
     }
+
+    #[test]
+    fn removing_the_active_last_tab_selects_the_new_last_one() {
+        let mut c = Config { fences: vec![fence(1, &[(1, "a"), (2, "b"), (3, "c")])], ..Config::default() };
+        c.fences[0].tab = 2;
+        c.remove_tab(1, 3);
+        assert_eq!(c.fences[0].tab, 1);
+    }
 }

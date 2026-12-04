@@ -232,4 +232,12 @@ mod tests {
         let now = [stacked[0], screen([0, 1080, 2560, 2520], 0)];
         assert_eq!(scale([100, 3000, 300, 200], &stacked, &now), [133, 2254, 400, 266]);
     }
+
+    #[test]
+    fn overlap_center_and_distance_measure_the_rects() {
+        assert_eq!((overlap([0, 0, 10, 10], [5, 5, 20, 20]), overlap([0, 0, 10, 10], [5, 20, 15, 30])), (25, 0));
+        assert_eq!((center([10, 20, 30, 60]), distance([0, 0, 2, 2], [4, 6, 6, 8])), ((20, 40), 52));
+        let stacked = [screen([0, 0, 1920, 1080], 0), screen([0, 1080, 1920, 2160], 0)];
+        assert_eq!(scale([100, 900, 100, 200], &stacked, &[screen([0, 0, 3840, 2160], 0)]), [200, 1760, 200, 400]);
+    }
 }

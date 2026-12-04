@@ -111,13 +111,14 @@ mod tests {
 
     #[test]
     fn import_keeps_machine_state() {
-        let mut mine = Config { keep_on_desktop: true, autostart: false, desk_flags: Some(3), ..Config::default() };
+        let light = crate::domain::theme::Theme::Light;
+        let mut mine = Config { keep_on_desktop: true, autostart: false, desk_flags: Some(3), theme: light, ..Config::default() };
         mine.fences = vec![Fence::new(1, "A", (0, 0, 9, 9), Look::default()), Fence::new(2, "B", (0, 0, 9, 9), Look::default())];
         mine.fences[1].tabs[0].system = vec![Sys::RecycleBin];
         mine.fences[1].tabs.push(Tab { id: 3, portal: Some("/x".into()), ..Tab::default() });
         let theirs = Config { fences: vec![Fence::new(2, "B2", (5, 5, 9, 9), Look::default())], dblclick_hide: true, ..Config::default() };
         let i = mine.import(theirs, false, &[]);
-        assert!(!i.foreign && i.cfg.keep_on_desktop && !i.cfg.autostart && i.cfg.dblclick_hide);
+        assert!(!i.foreign && i.cfg.keep_on_desktop && !i.cfg.autostart && i.cfg.dblclick_hide && i.cfg.theme == light);
         assert_eq!((i.cfg.desk_flags, i.cfg.fences[0].tabs[0].title.as_str()), (Some(3), "B2"));
         assert_eq!(i.orphans.iter().map(|t| t.id).collect::<Vec<_>>(), vec![1]);
         assert_eq!(i.gone, vec![Sys::RecycleBin]);

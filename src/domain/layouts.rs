@@ -230,4 +230,13 @@ mod tests {
         c.forget_snapshot(1);
         assert_eq!(c.snapshots.len(), 1);
     }
+
+    #[test]
+    fn saved_layouts_bound_their_screens() {
+        let wild = screens::Screen { full: [-2_000_000_000, 0, 2_000_000_000, -5], work: [9, 9, 1, 1] };
+        let l = Layout { screens: vec![wild; 3], fences: vec![] };
+        let c = Config { layouts: vec![l.clone()], snapshots: vec![Snapshot { name: "S".into(), layout: l }], ..Config::default() };
+        let (c, bounded) = (c.sanitized(), screens::sanitized(vec![wild; 3]));
+        assert_eq!((&c.layouts[0].screens, &c.snapshots[0].layout.screens), (&bounded, &bounded));
+    }
 }

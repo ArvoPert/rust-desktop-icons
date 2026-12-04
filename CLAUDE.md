@@ -24,7 +24,8 @@ the exe must never import `VCRUNTIME140.dll` (a clean Windows does not have it; 
 - Build: `cargo build --release`
 - MSI (local): needs WiX 5.0.2 (`dotnet tool install wix --version 5.0.2`) + `wix extension add -g WixToolset.UI.wixext/5.0.2 WixToolset.Util.wixext/5.0.2`:
   `wix build installer/main.wxs -d Version=0.1.0 -arch x64 -ext WixToolset.UI.wixext -ext WixToolset.Util.wixext -o target/rdi.msi`
-- Release: bump `version` in Cargo.toml, write the changelog in English in `.github/release-notes.md` and in French in `.github/release-notes.fr.md` (release body + both embedded in the exe, shown once after an update by `whatsnew.rs`, whose test requires the version in the title), commit, push tag `vX.Y.Z` → `.github/workflows/release.yml` builds and publishes MSI + `.sha256` + `release-notes.fr.md` (the update popup shows the asset `release-notes.<lang>.md` matching the app language, else the English release body: `Release::notes_in`).
+- Release: bump `version` in Cargo.toml, write the changelog in English in `.github/release-notes.md` and in French in `.github/release-notes.fr.md` (release body + both embedded in the exe, shown once after an update by `whatsnew.rs`, whose test requires the version in the title), commit, push tag `vX.Y.Z` → `.github/workflows/release.yml` builds and publishes MSI + `.sha256` (the update popup shows `.github/release-notes.<lang>.md` read from the tag on raw.githubusercontent.com
+  for the languages in `release::TRANSLATED` (add one there with its file), else the English release body: `Release::notes_in`).
   Then winget: `installer/winget/make.ps1 -Version X.Y.Z` writes and validates the manifests (`Flybrow.RustDesktopIcons`, checksum read from the
   published `.sha256`) into `target/winget/X.Y.Z`, to submit to `microsoft/winget-pkgs` (`wingetcreate submit`).
 

@@ -58,6 +58,12 @@ mod tests {
     }
 
     #[test]
+    fn ink_and_glass_text_follow_the_brightness() {
+        assert_eq!((ink(0xFF_FFFF), ink(0x10_1010)), (0, 0xFF_FFFF));
+        assert_eq!((glass_text(0xFF_FFFF), glass_text(0x10_1010)), ((0x2A_2422, (0, 0)), (0xF2_F2F2, (0, 60))));
+    }
+
+    #[test]
     fn text_contrast_flips_at_mid_brightness_for_each_channel() {
         assert_eq!((contrast(0x8C_8C8C), contrast(0x8D_8D8D)), (0xF5_F5F5, 0x20_2020));
         assert_eq!((contrast(0x00_EE00), contrast(0x00_EF00)), (0xF5_F5F5, 0x20_2020));
