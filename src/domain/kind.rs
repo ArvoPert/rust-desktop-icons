@@ -23,14 +23,48 @@ impl Kind {
 
     fn exts(self) -> &'static [&'static str] {
         match self {
-            Kind::Apps => &["exe", "lnk", "url", "appref-ms", "bat", "cmd", "msi", "website"],
-            Kind::Images => &["png", "jpg", "jpeg", "gif", "bmp", "webp", "svg", "ico", "tif", "tiff", "heic", "avif", "raw", "psd"],
-            Kind::Documents => {
-                &["pdf", "doc", "docx", "odt", "rtf", "txt", "md", "xls", "xlsx", "ods", "csv", "ppt", "pptx", "odp", "epub"]
-            }
-            Kind::Videos => &["mp4", "mkv", "avi", "mov", "wmv", "webm", "flv", "m4v", "mpg", "mpeg"],
-            Kind::Music => &["mp3", "wav", "flac", "aac", "ogg", "m4a", "wma", "opus", "mid"],
-            Kind::Archives => &["zip", "rar", "7z", "tar", "gz", "bz2", "xz", "iso", "cab"],
+            Kind::Apps => &[
+                "exe",
+                "lnk",
+                "url",
+                "appref-ms",
+                "bat",
+                "cmd",
+                "msi",
+                "website",
+                "msix",
+                "msixbundle",
+                "appx",
+                "appxbundle",
+                "ps1",
+                "vbs",
+                "jar",
+                "com",
+                "scr",
+                "reg",
+            ],
+            Kind::Images => &[
+                "png", "jpg", "jpeg", "jfif", "gif", "bmp", "webp", "svg", "ico", "tif", "tiff", "heic", "heif", "avif", "jxl", "raw",
+                "dng", "cr2", "cr3", "nef", "arw", "orf", "rw2", "raf", "psd", "xcf", "kra", "ai", "eps", "emf", "wmf",
+            ],
+            Kind::Documents => &[
+                "pdf", "doc", "docx", "docm", "dotx", "odt", "rtf", "txt", "md", "log", "xls", "xlsx", "xlsm", "xlsb", "xltx", "ods",
+                "csv", "ppt", "pptx", "pptm", "pps", "ppsx", "odp", "odg", "one", "pages", "numbers", "wps", "wpd", "xps", "oxps", "epub",
+                "mobi", "azw3", "djvu", "fb2", "cbz", "cbr", "tex", "json", "xml", "yaml", "yml", "html", "htm", "eml", "msg", "vcf",
+                "ics",
+            ],
+            Kind::Videos => &[
+                "mp4", "mkv", "avi", "mov", "wmv", "webm", "flv", "f4v", "m4v", "mpg", "mpeg", "m2ts", "mts", "3gp", "ogv", "vob", "rmvb",
+                "divx", "asf",
+            ],
+            Kind::Music => &[
+                "mp3", "wav", "flac", "aac", "ogg", "m4a", "m4b", "wma", "opus", "mid", "midi", "aif", "aiff", "alac", "ape", "wv", "mka",
+                "amr", "dsf", "weba",
+            ],
+            Kind::Archives => &[
+                "zip", "rar", "7z", "tar", "gz", "tgz", "bz2", "tbz2", "xz", "txz", "zst", "lz", "lzma", "lzh", "arj", "z", "iso", "img",
+                "dmg", "vhd", "vhdx", "wim", "cab",
+            ],
             Kind::Folders | Kind::Games | Kind::Other => &[],
         }
     }
@@ -44,7 +78,7 @@ impl Kind {
     }
 }
 
-const GAME_MARKERS: [&str; 17] = [
+const GAME_MARKERS: [&str; 26] = [
     "steam://",
     r"\steamapps\common\",
     "com.epicgames.launcher://",
@@ -62,6 +96,15 @@ const GAME_MARKERS: [&str; 17] = [
     r"\xboxgames\",
     r"\rockstar games\",
     r"\minecraft launcher\",
+    "link2ea://",
+    "amazon-games://",
+    "itch://",
+    r"\itch\apps\",
+    "playnite://",
+    "heroic://",
+    "/command=rungame",
+    r"\games\",
+    r"\jeux\",
 ];
 
 pub fn is_game(target: &str) -> bool {
@@ -69,9 +112,27 @@ pub fn is_game(target: &str) -> bool {
     GAME_MARKERS.iter().any(|m| t.contains(m))
 }
 
-pub fn candidates(ext: Option<&str>, dir: bool, target: Option<&str>) -> Vec<Kind> {
-    let base = Kind::of(ext, dir);
-    if target.is_some_and(is_game) { [Some(Kind::Games), base].into_iter().flatten().collect() } else { base.into_iter().collect() }
+fn plain(p: &str) -> String {
+    p.trim().trim_matches('"').replace('/', "\\").to_lowercase()
+}
+
+fn folder(p: &str) -> Option<&str> {
+    p.rsplit_once('\\').map(|(d, _)| d)
+}
+
+pub fn known(exe: &str, games: &[String]) -> bool {
+    let exe = plain(exe);
+    let dir = folder(&exe).filter(|d| d.matches('\\').count() >= 2);
+    games.iter().map(|g| plain(g)).any(|g| {
+        let at = folder(&g);
+        g == exe || dir.is_some_and(|d| at == Some(d) || at.and_then(folder) == Some(d))
+    })
+}
+
+pub fn candidates(ext: Option<&str>, dir: bool, game: bool, via: Option<Kind>) -> Vec<Kind> {
+    let mut out: Vec<Kind> = [game.then_some(Kind::Games), via, Kind::of(ext, dir)].into_iter().flatten().collect();
+    out.dedup();
+    out
 }
 
 pub fn ignored(name: &str, hidden: bool, own: &str) -> bool {
@@ -94,10 +155,32 @@ mod tests {
         assert!(is_game(r"C:\Program Files\Epic Games\Fortnite\Fortnite.exe"));
         assert!(is_game("com.epicgames.launcher://apps/Sugar?action=launch"));
         assert!(!is_game(r"C:\Program Files\Mozilla Firefox\firefox.exe"));
-        assert_eq!(candidates(Some("url"), false, Some("steam://rungameid/1")), vec![Kind::Games, Kind::Apps]);
-        assert_eq!(candidates(Some("lnk"), false, Some(r"C:\Windows\notepad.exe")), vec![Kind::Apps]);
-        assert_eq!(candidates(Some("lnk"), false, None), vec![Kind::Apps]);
+        assert_eq!(
+            (candidates(Some("url"), false, true, None), candidates(Some("lnk"), false, false, Some(Kind::Apps))),
+            (vec![Kind::Games, Kind::Apps], vec![Kind::Apps])
+        );
         assert_eq!(Kind::of(Some("exe"), false), Some(Kind::Apps));
+    }
+
+    #[test]
+    fn other_stores_and_game_folders() {
+        assert!(is_game("link2ea://launchgame/Origin.OFR.50.0001?platform=steam") && is_game("amazon-games://play/amzn1.adg"));
+        assert!(is_game(r"C:\Program Files (x86)\GOG Galaxy\GalaxyClient.exe /command=runGame /gameId=1207658924"));
+        assert!(is_game(r"C:\Games\LeafyCorner\LeafyCorner.exe") && is_game(r"D:\Jeux\Celeste\Celeste.exe"));
+        assert!(is_game("playnite://playnite/start/1") && is_game(r"C:\Users\me\AppData\Roaming\itch\apps\x\x.exe"));
+        assert!(!is_game(r"C:\Users\me\Documents\My Games\notes.txt") && !is_game(r"C:\Program Files\Microsoft Games\x.exe"));
+    }
+
+    #[test]
+    fn games_windows_already_knows() {
+        let games = [r"C:\Games\SSS 2037\game.exe", r"C:\Program Files (x86)\Papaya Play\BlackShot\BlackShot\System\blackshot.exe"]
+            .map(String::from);
+        assert!(known(r"c:/games/sss 2037/game.exe", &games) && known(r"C:\Games\SSS 2037\launcher.exe", &games));
+        assert!(known(r"C:\Program Files (x86)\Papaya Play\BlackShot\BlackShot\Patcher.exe", &games));
+        assert!(!known(r"C:\Program Files (x86)\Papaya Play\Launcher.exe", &games), "two levels up is a launcher");
+        let rooted = [r"C:\Games\x.exe".to_string(), r"C:\Tools\Pad\bin\pad.exe".to_string()];
+        assert!(known(r"C:\Games\x.exe", &rooted) && !known(r"C:\Games\y.exe", &rooted) && !known(r"C:\Tools\other.exe", &rooted));
+        assert!(!known("", &games) && !known(r"C:\Games\SSS 2037\game.exe", &[]));
     }
 
     #[test]
@@ -108,6 +191,13 @@ mod tests {
         assert_eq!(Kind::of(None, true), Some(Kind::Folders));
         assert_eq!(Kind::of(Some("xyz"), false), None);
         assert_eq!(Kind::of(None, false), None);
+        let of = |e| Kind::of(Some(e), false);
+        let found = ["jfif", "CR3", "m2ts", "flac", "vhdx", "msix", "xlsm"].map(of);
+        let (i, v, m, a, x, d) = (Kind::Images, Kind::Videos, Kind::Music, Kind::Archives, Kind::Apps, Kind::Documents);
+        assert_eq!(found, [i, i, v, m, a, x, d].map(Some));
+        assert_eq!((of("ts"), of("key")), (None, None), "TypeScript sources and key files are not videos or slides");
+        assert_eq!(candidates(Some("lnk"), false, false, Some(Kind::Documents)), vec![Kind::Documents, Kind::Apps]);
+        assert_eq!(candidates(Some("lnk"), false, true, Some(Kind::Folders)), vec![Kind::Games, Kind::Folders, Kind::Apps]);
         assert!(thumbable("JPG") && thumbable("mp4") && thumbable("pdf") && !thumbable("docx") && !thumbable("exe"));
         assert!(transient(Some("CRDOWNLOAD")) && !transient(Some("zip")) && !transient(None));
         let own = "Rust Desktop Icons.lnk";

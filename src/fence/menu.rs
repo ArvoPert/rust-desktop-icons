@@ -28,6 +28,8 @@ const NAMES_END: usize = NAMES + LabelSize::ALL.len() - 1;
 const SPACING: usize = 105;
 const SPACING_END: usize = SPACING + Spacing::ALL.len() - 1;
 const CORNER: usize = 240;
+const EDIT_NOTE: usize = 218;
+const NEW_NOTE: usize = 219;
 const CORNER_END: usize = CORNER + Corner::ALL.len() - 1;
 
 pub(super) fn context(h: HWND) {
@@ -60,17 +62,23 @@ pub(super) fn context(h: HWND) {
             a.entry(m, 57, T::Undo, false, g::UNDO);
             separator(m);
         }
+        let note = f.active().note.is_some();
+        if note {
+            a.entry(m, EDIT_NOTE, T::EditNote, false, g::NOTE);
+        }
         a.entry(m, 10, T::Rename, false, g::RENAME);
-        a.entry(m, 212, T::FilterFence, false, g::SEARCH);
-        arrange::submenus(a, m, (f.active(), f.look.list));
-        a.sub(m, T::SystemIcons, sys, g::PC);
-        let folders = menu();
-        item(folders, 63, a.t(T::InFence), f.look.browse);
-        item(folders, 56, a.t(T::InExplorer), !f.look.browse);
-        separator(folders);
-        item(folders, 213, a.t(T::Home), f.look.home);
-        a.sub(m, T::OpenFolders, folders, g::FOLDER);
-        a.entry(m, 13, T::OpenFolder, false, g::FOLDER);
+        if !note {
+            a.entry(m, 212, T::FilterFence, false, g::SEARCH);
+            arrange::submenus(a, m, (f.active(), f.look.list));
+            a.sub(m, T::SystemIcons, sys, g::PC);
+            let folders = menu();
+            item(folders, 63, a.t(T::InFence), f.look.browse);
+            item(folders, 56, a.t(T::InExplorer), !f.look.browse);
+            separator(folders);
+            item(folders, 213, a.t(T::Home), f.look.home);
+            a.sub(m, T::OpenFolders, folders, g::FOLDER);
+            a.entry(m, 13, T::OpenFolder, false, g::FOLDER);
+        }
         separator(m);
         let styles = menu();
         item(styles, 214, a.t(T::StyleDefault), !f.look.glass);
@@ -123,8 +131,11 @@ pub(super) fn context(h: HWND) {
         if f.tabs.len() < TABS {
             a.entry(tabs, 60, T::NewTab, false, g::TAB);
             a.entry(tabs, 61, T::NewPortal, false, g::PORTAL);
+            a.entry(tabs, NEW_NOTE, T::NewNoteTab, false, g::NOTE);
         }
-        a.entry(tabs, 58, T::FilterFiles, !f.active().filter.is_empty(), g::FILTER);
+        if !note {
+            a.entry(tabs, 58, T::FilterFiles, !f.active().filter.is_empty(), g::FILTER);
+        }
         if f.tabs.len() > 1 {
             a.entry(tabs, 62, T::DeleteTab, false, g::CLOSE);
         }
@@ -144,6 +155,8 @@ pub(super) fn context(h: HWND) {
     }
     match id {
         10 => edit::title(h),
+        EDIT_NOTE => super::note::begin(h),
+        NEW_NOTE => tabs::new_note(h),
         11 => actions::color(h),
         12 => peek::toggle(h),
         13 if keep::on() && f.active().portal.is_none() => shell::desktop().iter().for_each(|d| shell::open(d)),

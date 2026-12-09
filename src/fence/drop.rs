@@ -34,6 +34,9 @@ pub(super) fn files(h: HWND, paths: Vec<PathBuf>, pt: (i32, i32)) {
 }
 
 pub(super) fn put(h: HWND, fence: u64, tab: &Tab, paths: Vec<PathBuf>, force: bool) {
+    if tab.note.is_some() {
+        return;
+    }
     let dir = store::tab_dir(tab);
     let is = |q: Option<&Path>, d: &Path| q.is_some_and(|q| shell::same_path(q, d));
     if keep::on() && tab.portal.is_none() {

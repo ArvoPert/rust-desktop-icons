@@ -1,12 +1,70 @@
 use super::App;
-use crate::{i18n::T, layered, win::*};
+use crate::{domain::note::fonts, i18n::T, layered, win::*};
+use std::{cell::RefCell, collections::HashMap};
 use windows::{
     Win32::{
+        Foundation::LPARAM,
         Graphics::Gdi::*,
         UI::WindowsAndMessaging::{GetMenuItemCount, HMENU},
     },
     core::*,
 };
+
+thread_local! {
+    static HAS: RefCell<HashMap<String, bool>> = RefCell::default();
+}
+
+unsafe extern "system" fn found(lf: *const LOGFONTW, _: *const TEXTMETRICW, _: u32, l: LPARAM) -> i32 {
+    let out = unsafe { &mut *(l.0 as *mut Vec<(String, bool)>) };
+    let (name, set) = unsafe { (&(*lf).lfFaceName, (*lf).lfCharSet) };
+    out.push((String::from_utf16_lossy(&name[..name.iter().position(|&c| c == 0).unwrap_or(name.len())]), set == SYMBOL_CHARSET));
+    1
+}
+
+fn families(name: &str) -> Vec<(String, bool)> {
+    let mut lf = LOGFONTW { lfCharSet: DEFAULT_CHARSET, ..Default::default() };
+    for (d, c) in lf.lfFaceName.iter_mut().zip(name.encode_utf16().take(31)) {
+        *d = c;
+    }
+    let mut out: Vec<(String, bool)> = vec![];
+    unsafe {
+        let dc = GetDC(None);
+        EnumFontFamiliesExW(dc, &lf, Some(found), LPARAM(&mut out as *mut Vec<(String, bool)> as isize), 0);
+        ReleaseDC(None, dc);
+    }
+    out
+}
+
+pub fn installed_fonts() -> Vec<(String, bool)> {
+    families("")
+}
+
+pub fn note_font() -> &'static str {
+    let has = HAS.with(|c| *c.borrow_mut().entry(fonts::DEFAULT.into()).or_insert_with(|| !families(fonts::DEFAULT).is_empty()));
+    if has { fonts::DEFAULT } else { fonts::FALLBACK }
+}
+
+pub fn make(name: &str, px: i32, weight: u32, flags: u32) -> HFONT {
+    let face = HSTRING::from(name);
+    unsafe {
+        CreateFontW(
+            -px,
+            0,
+            0,
+            0,
+            weight as i32,
+            flags & 1,
+            flags >> 1 & 1,
+            flags >> 2 & 1,
+            DEFAULT_CHARSET,
+            OUT_DEFAULT_PRECIS,
+            CLIP_DEFAULT_PRECIS,
+            CLEARTYPE_QUALITY,
+            FF_DONTCARE.0 as u32,
+            PCWSTR(face.as_ptr()),
+        )
+    }
+}
 
 impl Drop for App {
     fn drop(&mut self) {
@@ -21,11 +79,25 @@ impl Drop for App {
 
 impl App {
     pub fn font(&mut self, px: i32, weight: u32) -> HFONT {
-        self.cached(px * 1000 + weight as i32, w!("Segoe UI"), px, weight)
+        self.styled(px, weight, 0)
+    }
+
+    pub fn styled(&mut self, px: i32, weight: u32, flags: u32) -> HFONT {
+        self.typeface(fonts::FALLBACK, px, weight, flags)
     }
 
     pub fn icon_font(&mut self, px: i32) -> HFONT {
-        self.cached(-px, w!("Segoe MDL2 Assets"), px, 400)
+        self.typeface("Segoe MDL2 Assets", px, 400, 0)
+    }
+
+    pub fn typeface(&mut self, name: &str, px: i32, weight: u32, flags: u32) -> HFONT {
+        let key = (fonts::id(name), px, weight, flags);
+        if let Some(&(_, f)) = self.fonts.iter().find(|(k, _)| *k == key) {
+            return f;
+        }
+        let f = make(name, px, weight, flags);
+        self.fonts.push((key, f));
+        f
     }
 
     pub fn glyph(&mut self, ch: char) -> HBITMAP {
@@ -48,31 +120,5 @@ impl App {
         let b = self.glyph(ch);
         submenu(m, self.t(k), child);
         icon(m, unsafe { GetMenuItemCount(Some(m)) }.max(1) as u32 - 1, true, b);
-    }
-
-    fn cached(&mut self, key: i32, face: PCWSTR, px: i32, weight: u32) -> HFONT {
-        if let Some(&(_, f)) = self.fonts.iter().find(|(k, _)| *k == key) {
-            return f;
-        }
-        let f = unsafe {
-            CreateFontW(
-                -px,
-                0,
-                0,
-                0,
-                weight as i32,
-                0,
-                0,
-                0,
-                DEFAULT_CHARSET,
-                OUT_DEFAULT_PRECIS,
-                CLIP_DEFAULT_PRECIS,
-                CLEARTYPE_QUALITY,
-                FF_DONTCARE.0 as u32,
-                face,
-            )
-        };
-        self.fonts.push((key, f));
-        f
     }
 }

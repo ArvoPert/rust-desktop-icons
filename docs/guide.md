@@ -15,6 +15,7 @@ and **Appearance → Reset to default** makes it follow Settings again.
 | Roll up / down | Double-click the title bar: a rolled fence shows only its title and opens on hover |
 | Vertical fence | Right-click → **Behavior** → **Vertical title**, then park it on a screen edge |
 | Automatic height | Settings → Behavior, or right-click → **Behavior** → **Automatic height**: the fence grows and shrinks with its icons; drag its side edges to set the width (on a vertical fence, the height follows its icons too) |
+| Note | Tray icon → **New note**, or right-click a fence → **Tabs → New note tab**: the fence holds text instead of icons; click it to write right in the fence, with a toolbar for bold, italic, underline, titles, bullet and numbered lists, tasks (click a box to check it), text colors, and font and size boxes like a word processor (with a selection they change that text, otherwise the whole note); **Escape** or a click elsewhere saves |
 | Tabs | Right-click → **Tabs**; **Ctrl+Tab** switches; **Filter files…** turns a portal tab into `*.pdf; *.jpg` only |
 | Duplicate | Right-click → **Duplicate**: same look, size and tabs, without the files |
 | Group fences | Right-click → **Behavior** → **Group with**: they move together |

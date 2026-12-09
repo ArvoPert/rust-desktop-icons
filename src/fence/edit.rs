@@ -22,18 +22,17 @@ pub fn key(msg: &MSG) -> bool {
     if msg.message != WM_KEYDOWN || (k != VK_RETURN.0 && k != VK_ESCAPE.0) {
         return false;
     }
-    let Some(parent) = with(|a| a.views.iter().find(|v| v.edit.as_ref().is_some_and(|e| e.0 == msg.hwnd)).map(|v| v.hwnd)).flatten() else {
-        return false;
-    };
+    let found = with(|a| a.views.iter().find(|v| v.edit.as_ref().is_some_and(|e| e.0 == msg.hwnd)).map(|v| v.hwnd));
+    let Some(parent) = found.flatten() else { return false };
     finish(parent, k == VK_RETURN.0);
     true
 }
 
-fn open(h: HWND, r: RECT, text: &str, font: HFONT, target: Rename) {
+fn open(h: HWND, r: RECT, text: &str, font: HFONT, target: Rename, field: Field) {
     let mut p = POINT { x: r.left, y: r.top };
     let _ = unsafe { ClientToScreen(h, &mut p) };
     let at = RECT { left: p.x, top: p.y, right: p.x + r.right - r.left, bottom: p.y + r.bottom - r.top };
-    if let Some(e) = edit_popup(h, at, text, font, true) {
+    if let Some(e) = edit_popup(h, at, text, font, field) {
         view(h, |v| v.edit = Some((e, target)));
     }
 }
@@ -57,7 +56,7 @@ pub(super) fn title(h: HWND) {
         Side::Right => (x1 - wide, x1 - pad),
         _ => (x0 + pad, x1 - pad),
     };
-    open(h, RECT { left, top: y0 + pad, right, bottom: y0 + g.bar - pad }, &text, font, Rename::Title(tab));
+    open(h, RECT { left, top: y0 + pad, right, bottom: y0 + g.bar - pad }, &text, font, Rename::Title(tab), Field::Center);
 }
 
 pub(super) fn item(h: HWND, path: &PathBuf) {
@@ -86,6 +85,7 @@ pub(super) fn item(h: HWND, path: &PathBuf) {
         &text,
         font,
         Rename::Item(path.clone()),
+        Field::Center,
     );
 }
 

@@ -49,7 +49,7 @@ impl Config {
     pub fn targets(&self) -> Vec<(u64, u64, String)> {
         self.fences
             .iter()
-            .flat_map(|f| f.tabs.iter().filter(|t| t.portal.is_none()).map(move |t| (f.id, t.id, super::search::place(f, t.id))))
+            .flat_map(|f| f.tabs.iter().filter(|t| t.files()).map(move |t| (f.id, t.id, super::search::place(f, t.id))))
             .collect()
     }
 
@@ -60,7 +60,7 @@ impl Config {
     pub fn move_targets(&self, here: Option<(u64, u64)>) -> Vec<(u64, Tab, String)> {
         self.fences
             .iter()
-            .flat_map(|f| f.tabs.iter().map(move |t| (f.id, t.clone(), super::search::place(f, t.id))))
+            .flat_map(|f| f.tabs.iter().filter(|t| t.note.is_none()).map(move |t| (f.id, t.clone(), super::search::place(f, t.id))))
             .filter(|(f, t, _)| Some((*f, t.id)) != here)
             .collect()
     }
@@ -78,12 +78,12 @@ impl Config {
     }
 
     pub(super) fn sanitize_rules(&mut self) {
-        let exists = |c: &Config, f: u64, t: u64| c.tab(f, t).is_some_and(|t| t.portal.is_none());
+        let exists = |c: &Config, f: u64, t: u64| c.tab(f, t).is_some_and(|t| t.files());
         let rules = std::mem::take(&mut self.name_rules);
         self.name_rules = rules.into_iter().filter(|r| exists(self, r.fence, r.tab)).collect();
         let valid: Vec<(u64, u64)> = self.targets().into_iter().map(|(f, t, _)| (f, t)).collect();
         for t in self.fences.iter_mut().flat_map(|f| f.tabs.iter_mut()) {
-            t.expire = t.expire.filter(|e| e.days > 0 && t.portal.is_none() && valid.contains(&(e.fence, e.tab)));
+            t.expire = t.expire.filter(|e| e.days > 0 && t.files() && valid.contains(&(e.fence, e.tab)));
         }
     }
 }

@@ -26,16 +26,20 @@ pub fn register_verb() {
 }
 
 pub fn new_fence() {
-    create(None);
+    create(None, false);
+}
+
+pub fn new_note() {
+    create(None, true);
 }
 
 pub fn new_portal(owner: HWND) {
     if let Some(dir) = shell::pick::folder(owner) {
-        create(Some(dir));
+        create(Some(dir), false);
     }
 }
 
-fn create(portal: Option<std::path::PathBuf>) {
+fn create(portal: Option<std::path::PathBuf>, note: bool) {
     crate::visibility::end_peek();
     crate::visibility::reveal();
     let (px, py) = cursor_pos();
@@ -44,16 +48,22 @@ fn create(portal: Option<std::path::PathBuf>) {
     let x = (px - fw / 2).clamp(w.left, (w.right - fw).max(w.left));
     let y = (py - fh / 2).clamp(w.top, (w.bottom - fh).max(w.top));
     let Some(f) = super::edit(|a| {
-        let title =
-            portal.as_ref().and_then(|p| p.file_name()).map_or_else(|| a.t(T::Fence).to_string(), |n| n.to_string_lossy().into_owned());
+        let name = a.t(if note { T::Note } else { T::Fence }).to_string();
+        let title = portal.as_ref().and_then(|p| p.file_name()).map_or(name, |n| n.to_string_lossy().into_owned());
         let mut f = Fence::new(a.cfg.next_id(), &title, (x, y, fw, fh), a.cfg.look.clone());
         f.tabs[0].portal = portal.clone();
+        if note {
+            f.tabs[0] = crate::domain::Tab::note(f.tabs[0].id, &title);
+        }
         a.cfg.fences.push(f.clone());
         f
     }) else {
         return;
     };
     report::failures(T::ErrSave, &open(&f));
+    if note {
+        fence::edit_note(f.id);
+    }
 }
 
 pub fn duplicate(id: u64) {
@@ -71,7 +81,7 @@ pub fn duplicate(id: u64) {
 }
 
 fn open(f: &Fence) -> Vec<String> {
-    let dirs: Vec<_> = f.tabs.iter().filter(|t| t.portal.is_none()).map(store::tab_dir).collect();
+    let dirs: Vec<_> = f.tabs.iter().filter(|t| t.files()).map(store::tab_dir).collect();
     let errors = store::ensure(&dirs);
     let Some(h) = fence::create(f) else {
         report::alert(T::ErrFenceWindow, &f.active().title);
@@ -85,6 +95,7 @@ fn open(f: &Fence) -> Vec<String> {
 pub fn rebuild() {
     crate::visibility::end_peek();
     crate::visibility::reveal();
+    crate::fence::save_notes();
     let Some((old, fences)) = with(|a| (std::mem::take(&mut a.views), a.cfg.fences.clone())) else {
         return;
     };

@@ -1,5 +1,7 @@
 mod compose;
 mod marks;
+mod notes;
+use notes::notes;
 
 use super::{PREPARE, anim, fence_of, layout, view};
 use crate::{domain, layered::Frame, win::*};

@@ -47,6 +47,9 @@ pub(super) fn fit(h: HWND, f: &Fence, max: i32) -> i32 {
 }
 
 fn rows_fit(h: HWND, w: i32, chrome: i32, range: (i32, i32)) -> i32 {
+    if let Some(n) = super::super::note::height(h, w) {
+        return (n + chrome).min(range.1).max(range.0);
+    }
     let (n, m) = (view(h, |v| v.items.len()).unwrap_or(0), metrics(h));
     let tail = with(|a| tail(a, h, w, m)).unwrap_or(m.0);
     grid::fit(n, super::super::shape(h, w).span(w), (m.0, tail), chrome, range)

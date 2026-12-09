@@ -45,6 +45,8 @@ pub struct Tab {
     pub view: Option<Mode>,
     #[serde(skip_serializing_if = "Option::is_none", deserialize_with = "compat::some_known")]
     pub columns: Option<Vec<Column>>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub note: Option<String>,
 }
 
 impl Tab {

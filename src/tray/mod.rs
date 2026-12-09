@@ -160,6 +160,7 @@ fn menu_at(h: HWND) {
         }
         a.entry(m, 1, T::NewFence, false, g::ADD);
         a.entry(m, 11, T::NewPortalFence, false, g::PORTAL);
+        a.entry(m, 12, T::NewNote, false, g::NOTE);
         a.entry(m, 8, T::Search, false, g::SEARCH);
         a.entry(m, 7, T::Settings, false, g::SETTINGS);
         layouts::submenu(a, m);
@@ -180,6 +181,7 @@ fn menu_at(h: HWND) {
     match popup(h, m, rtl) {
         1 => new_fence(),
         11 => crate::app::new_portal(h),
+        12 => crate::app::new_note(),
         10 => settings::private(|p| p.on ^= true),
         9 => crate::undo::undo(),
         2 => prefs::toggle_autostart(),

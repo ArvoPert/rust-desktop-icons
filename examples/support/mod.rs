@@ -211,6 +211,21 @@ pub fn answer(pid: u32, keys: &[windows::Win32::UI::Input::KeyboardAndMouse::VIR
     shown
 }
 
+pub fn dialog_text(pid: u32) -> String {
+    use windows::Win32::UI::WindowsAndMessaging::{FindWindowExW, GetWindowTextW};
+    wait(3, || !windows(pid, "#32770").is_empty());
+    let Some(&d) = windows(pid, "#32770").first() else { return String::new() };
+    let mut out = String::new();
+    let mut child = None;
+    while let Ok(c) = unsafe { FindWindowExW(Some(d), child, windows::core::w!("Static"), None) } {
+        let mut buf = [0u16; 512];
+        let n = unsafe { GetWindowTextW(c, &mut buf) } as usize;
+        out.push_str(&String::from_utf16_lossy(&buf[..n]));
+        child = Some(c);
+    }
+    out
+}
+
 thread_local! {
     static SHOT: std::cell::Cell<u32> = const { std::cell::Cell::new(0) };
 }

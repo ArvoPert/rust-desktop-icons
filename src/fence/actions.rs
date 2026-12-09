@@ -40,14 +40,21 @@ pub(super) fn reset_look(h: HWND) {
     super::reload(h);
 }
 
+fn ask(f: &crate::domain::Fence) -> Option<T> {
+    match f.tabs.iter().all(|t| t.note.is_some()) {
+        true => f.tabs.iter().any(|t| t.note.as_ref().is_some_and(|n| !n.is_empty())).then_some(T::ConfirmDeleteNote),
+        false => Some(T::ConfirmDelete),
+    }
+}
+
 pub(super) fn delete(h: HWND) {
-    let Some(id) = super::read(h, |f| f.id) else { return };
-    if !crate::report::confirm(h, T::ConfirmDelete) {
+    let Some((id, ask)) = super::read(h, |f| (f.id, ask(f))) else { return };
+    if ask.is_some_and(|q| !crate::report::confirm(h, q)) {
         return;
     }
     let Some((h, f)) = super::window(id).and_then(|h| Some((h, fence_of(h)?))) else { return };
     view(h, |v| v.watches.clear());
-    let errors: Vec<String> = f.tabs.iter().filter(|t| t.portal.is_none()).flat_map(|t| evacuate(&store::tab_dir(t))).collect();
+    let errors: Vec<String> = f.tabs.iter().filter(|t| t.files()).flat_map(|t| evacuate(&store::tab_dir(t))).collect();
     if !errors.is_empty() {
         report::failures(T::ErrDelete, &errors);
         return super::bind(h);

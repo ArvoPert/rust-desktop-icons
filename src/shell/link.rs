@@ -12,13 +12,17 @@ use windows::{
 };
 
 pub fn link_target(p: &Path) -> Option<String> {
+    link_info(p).map(|(t, _)| t)
+}
+
+pub fn link_info(p: &Path) -> Option<(String, Option<String>)> {
     let ext = p.extension()?.to_ascii_lowercase();
     if ext == "url" {
         let text = std::fs::read_to_string(p).ok()?;
-        return text.lines().find_map(|l| l.strip_prefix("URL=")).map(str::to_string);
+        return text.lines().find_map(|l| l.strip_prefix("URL=")).map(|u| (u.to_string(), None));
     }
     let (path, args) = shortcut(p)?;
-    Some(format!("{path} {args}"))
+    Some((format!("{path} {args}"), Some(path)))
 }
 
 pub fn folder_target(p: &Path) -> Option<PathBuf> {

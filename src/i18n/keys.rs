@@ -237,4 +237,10 @@ pub enum T {
     TooManyTabs,
     CannotStart,
     DragDrop,
+    NewNote,
+    NewNoteTab,
+    EditNote,
+    NoteHint,
+    Note,
+    ConfirmDeleteNote,
 }

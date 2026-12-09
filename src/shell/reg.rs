@@ -1,9 +1,11 @@
 use crate::win::wide;
 use std::env;
-use windows::{Win32::System::Registry::*, core::PCWSTR};
+use windows::{
+    Win32::System::Registry::*,
+    core::{PCWSTR, PWSTR},
+};
 
-const RUN: &str = "Software\\Microsoft\\Windows\\CurrentVersion\\Run";
-const NAME: &str = "RustDesktopIcons";
+const GAMES: &str = r"System\GameConfigStore\Children";
 const VERB: &str = "Software\\Classes\\DesktopBackground\\Shell\\RustDesktopIcons";
 pub const NEW_ARG: &str = "--new";
 pub const PORTAL_ARG: &str = "--portal";
@@ -51,25 +53,31 @@ pub(super) fn reg_dword(key: &str, name: &str) -> Option<u32> {
     reg_bytes(key, name, RRF_RT_REG_DWORD)?.try_into().ok().map(u32::from_le_bytes)
 }
 
+pub fn games() -> Vec<String> {
+    let (mut k, key) = (HKEY::default(), wide(GAMES));
+    if !unsafe { RegOpenKeyExW(HKEY_CURRENT_USER, PCWSTR(key.as_ptr()), None, KEY_READ, &mut k) }.is_ok() {
+        return vec![];
+    }
+    let mut names = vec![];
+    for i in 0..4096 {
+        let (mut buf, mut len) = ([0u16; 256], 256u32);
+        if !unsafe { RegEnumKeyExW(k, i, Some(PWSTR(buf.as_mut_ptr())), &mut len, None, None, None, None) }.is_ok() {
+            break;
+        }
+        names.push(String::from_utf16_lossy(&buf[..len as usize]));
+    }
+    let _ = unsafe { RegCloseKey(k) };
+    let exe = |n: &String| reg_bytes(&format!(r"{GAMES}\{n}"), "MatchedExeFullPath", RRF_RT_REG_SZ);
+    names.iter().filter_map(exe).filter_map(|b| crate::domain::groups::utf16z(&b)).collect()
+}
+
 pub fn light_theme() -> bool {
     reg_dword(r"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize", "AppsUseLightTheme") == Some(1)
 }
 
-fn reg_set(key: &str, name: &str, value: &str) {
+pub(super) fn reg_set(key: &str, name: &str, value: &str) {
     let bytes: Vec<u8> = wide(value).iter().flat_map(|c| c.to_le_bytes()).collect();
     reg_write(key, name, REG_SZ, &bytes);
-}
-
-pub fn set_autostart(on: bool) -> bool {
-    if cfg!(debug_assertions) {
-        return true;
-    }
-    if !on {
-        reg_delete(RUN, NAME);
-    } else if let Some(exe) = exe() {
-        reg_set(RUN, NAME, &format!("\"{exe}\""));
-    }
-    reg_bytes(RUN, NAME, RRF_RT_REG_SZ).is_some() == on
 }
 
 pub fn set_desktop_verbs(fence: &str, portal: &str) {

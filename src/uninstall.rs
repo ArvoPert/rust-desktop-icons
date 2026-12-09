@@ -12,6 +12,7 @@ use windows::Win32::{
 
 pub fn run() {
     let _ = unsafe { CoInitializeEx(None, COINIT_APARTMENTTHREADED) };
+    shell::set_autostart(false);
     let (cfg, _) = store::load();
     crate::app::desk_icons::restore_all(&cfg);
     if cfg.desk_flags.is_some() {

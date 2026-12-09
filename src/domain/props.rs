@@ -3,6 +3,7 @@ use super::{
     grid::{self, Align, Flow, Move},
     layouts::beside,
     matching::glob,
+    note::{Block, Doc, Line, Style},
     screens::{Screen, scale},
     search,
     side::{Geo, Side},
@@ -92,8 +93,32 @@ fn check_invariants(c: &Config) {
     assert!(c.next_id() > c.fences.iter().flat_map(|f| f.tabs.iter().map(|t| t.id).chain([f.id])).max().unwrap_or(0));
 }
 
+fn note_line() -> impl Strategy<Value = Line> {
+    let chars = prop::sample::select(vec!['a', ' ', '*', '_', '\\', '{', '}', '#', '-', '[', ']', 'x', 'X', '1', '.', '/', 'é', '字']);
+    let blocks = [Block::Text, Block::Title, Block::Subtitle, Block::Bullet, Block::Number, Block::Task(false), Block::Task(true)];
+    (prop::sample::select(blocks.to_vec()), prop::collection::vec((chars, 0..512u16), 0..14)).prop_map(|(block, cs)| {
+        let fonts = [None, Some("Georgia"), Some("Ink Free"), Some("Segoe UI")];
+        let style = |b: u16| Style {
+            bold: b & 1 != 0,
+            italic: b & 2 != 0,
+            underline: b & 4 != 0,
+            color: [None, Some(0xFF), Some(0x2311E8), Some(0)][(b >> 3 & 3) as usize],
+            font: fonts[(b >> 5 & 3) as usize].map(crate::domain::note::fonts::id),
+            size: [None, Some(6), Some(14), Some(96)][(b >> 7 & 3) as usize],
+        };
+        Line { block, text: cs.iter().map(|c| c.0).collect(), styles: cs.iter().map(|c| style(c.1)).collect() }
+    })
+}
+
 proptest! {
     #![proptest_config(ProptestConfig::with_cases(400))]
+
+    #[test]
+    fn note_markup_reads_back_the_same_note(lines in prop::collection::vec(note_line(), 1..6), whole in 0..16u8) {
+        let font = [None, Some("Bahnschrift"), Some("Sitka Text"), Some("Consolas")][(whole & 3) as usize].map(crate::domain::note::fonts::id);
+        let doc = Doc { lines, font, size: [None, Some(8), Some(12), Some(72)][(whole >> 2) as usize] };
+        prop_assert_eq!(Doc::parse(&doc.text()), doc);
+    }
 
     #[test]
     fn grid_positions_and_hits_agree(w in 1..2500i32, cell in 1..300i32, n in 0..200usize, a in align()) {

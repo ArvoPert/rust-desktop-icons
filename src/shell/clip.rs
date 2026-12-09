@@ -2,11 +2,11 @@ use super::data;
 use std::path::PathBuf;
 use windows::{
     Win32::{
-        Foundation::HGLOBAL,
+        Foundation::{GlobalFree, HANDLE, HGLOBAL, HWND},
         System::{
             Com::STGMEDIUM,
-            DataExchange::RegisterClipboardFormatW,
-            Memory::{GlobalLock, GlobalUnlock},
+            DataExchange::{CloseClipboard, EmptyClipboard, GetClipboardData, OpenClipboard, RegisterClipboardFormatW, SetClipboardData},
+            Memory::{GMEM_MOVEABLE, GlobalAlloc, GlobalLock, GlobalUnlock},
             Ole::{DROPEFFECT_COPY, DROPEFFECT_MOVE, OleGetClipboard, OleSetClipboard, ReleaseStgMedium},
         },
     },
@@ -36,5 +36,46 @@ pub fn get() -> Option<(Vec<PathBuf>, bool)> {
             v
         });
         (!files.is_empty()).then_some((files, cut))
+    }
+}
+
+const UNICODE: u32 = 13;
+
+pub fn set_text(h: HWND, text: &str) -> bool {
+    let wide: Vec<u16> = text.encode_utf16().chain([0]).collect();
+    unsafe {
+        let Ok(g) = GlobalAlloc(GMEM_MOVEABLE, wide.len() * 2) else { return false };
+        let p = GlobalLock(g) as *mut u16;
+        let done = !p.is_null() && {
+            std::ptr::copy_nonoverlapping(wide.as_ptr(), p, wide.len());
+            let _ = GlobalUnlock(g);
+            OpenClipboard(Some(h)).is_ok() && {
+                let set = EmptyClipboard().is_ok() && SetClipboardData(UNICODE, Some(HANDLE(g.0))).is_ok();
+                let _ = CloseClipboard();
+                set
+            }
+        };
+        if !done {
+            let _ = GlobalFree(Some(g));
+        }
+        done
+    }
+}
+
+pub fn text(h: HWND) -> Option<String> {
+    unsafe {
+        OpenClipboard(Some(h)).ok()?;
+        let out = GetClipboardData(UNICODE).ok().and_then(|d| {
+            let g = HGLOBAL(d.0);
+            let p = GlobalLock(g) as *const u16;
+            let s = (!p.is_null()).then(|| {
+                let n = (0..).take_while(|&i| *p.add(i) != 0).count();
+                String::from_utf16_lossy(std::slice::from_raw_parts(p, n))
+            });
+            let _ = GlobalUnlock(g);
+            s
+        });
+        let _ = CloseClipboard();
+        out
     }
 }

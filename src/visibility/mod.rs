@@ -111,7 +111,7 @@ pub fn end_peek() {
 }
 
 pub fn key(msg: &MSG) -> bool {
-    if !peeking() || !fence::hwnds().contains(&msg.hwnd) {
+    if !peeking() || !fence::hwnds().contains(&msg.hwnd) || fence::writing(msg.hwnd) {
         return false;
     }
     match msg.message {

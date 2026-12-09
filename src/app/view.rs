@@ -26,6 +26,17 @@ pub enum Rename {
     Item(PathBuf),
 }
 
+pub struct Note {
+    pub ed: crate::domain::note::Editor,
+    pub tab: u64,
+    pub caret: bool,
+    pub palette: bool,
+    pub drag: bool,
+    pub goal: Option<i32>,
+    pub hot: Option<usize>,
+    pub before: Option<crate::domain::Config>,
+}
+
 pub struct View {
     pub hwnd: HWND,
     pub id: u64,
@@ -51,6 +62,7 @@ pub struct View {
     pub wall: Option<((i32, i32, i32, i32), u32)>,
     pub frost: Option<crate::render::frost::Cached>,
     pub filter: Option<Filter>,
+    pub note: Option<Note>,
     pub cursor: Option<usize>,
     pub sizing: bool,
     pub busy: bool,
@@ -104,6 +116,7 @@ impl View {
             wall: None,
             frost: None,
             filter: None,
+            note: None,
             cursor: None,
             sizing: false,
             busy: false,

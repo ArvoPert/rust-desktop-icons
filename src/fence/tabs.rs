@@ -17,7 +17,7 @@ pub fn bind(h: HWND) {
         v.gens.retain(|(id, _)| tabs.iter().any(|t| t.id == *id));
     });
     let mut watches = vec![];
-    for (i, t) in tabs.iter().enumerate().take(TABS) {
+    for (i, t) in tabs.iter().enumerate().take(TABS).filter(|(_, t)| t.note.is_none()) {
         let msg = WM_CHANGED + i as u32;
         let dir = store::tab_dir(t);
         match shell::Watch::new(h, &dir, msg) {
@@ -25,7 +25,7 @@ pub fn bind(h: HWND) {
             None if !keep => report::log(&format!("cannot watch {}", dir.display())),
             None => {}
         }
-        let desks = if (keep && t.portal.is_none()) || !t.pins.is_empty() { shell::desktops() } else { vec![] };
+        let desks = if (keep && t.files()) || !t.pins.is_empty() { shell::desktops() } else { vec![] };
         let recycle = t.system.contains(&Sys::RecycleBin).then(|| Sys::RecycleBin.path());
         watches.extend(desks.iter().chain(recycle.as_ref()).filter_map(|d| shell::Watch::new(h, d, msg)));
     }
@@ -54,7 +54,7 @@ pub(super) fn click(h: HWND, screen: (i32, i32)) -> bool {
 
 pub(super) fn hover(h: HWND, screen: (i32, i32)) {
     let seg = at(h, to_client(h, screen));
-    let entered = view(h, |v| std::mem::replace(&mut v.bar_tab, seg) != seg && v.edit.is_none()) == Some(true);
+    let entered = view(h, |v| std::mem::replace(&mut v.bar_tab, seg) != seg && v.edit.is_none() && v.note.is_none()) == Some(true);
     if let Some(i) = seg.filter(|_| entered && super::browse::current(h).is_none()) {
         select(h, i);
     }
@@ -65,6 +65,7 @@ pub(super) fn off_bar(h: HWND) {
 }
 
 pub(super) fn select(h: HWND, i: usize) {
+    super::note::finish(h);
     let from = fence_of(h).and_then(|f| super::anim::extent(h, &f));
     let hit = with(|a| {
         let f = a.fence_of(h)?;
@@ -102,32 +103,42 @@ pub(super) fn select(h: HWND, i: usize) {
     }
 }
 
-fn add(h: HWND, portal: Option<PathBuf>) {
+fn add(h: HWND, portal: Option<PathBuf>, note: bool) {
+    super::note::finish(h);
     if read(h, |f| f.tabs.len() >= TABS) == Some(true) {
         return report::tell(T::TooManyTabs, "");
     }
     let title = portal.as_ref().and_then(|p| p.file_name()).map(|n| n.to_string_lossy().into_owned());
     let Some(dir) = crate::app::edit(|a| {
-        let (id, name) = (a.cfg.next_id(), a.t(T::NewTab));
+        let (id, name) = (a.cfg.next_id(), a.t(if note { T::Note } else { T::NewTab }));
+        let title = title.unwrap_or_else(|| name.into());
+        let tab = if note { Tab::note(id, &title) } else { Tab { id, title, portal, ..Tab::default() } };
         let f = a.fence_of(h)?;
-        f.add_tab(Tab { id, title: title.unwrap_or_else(|| name.into()), portal, ..Tab::default() }).then(|| store::tab_dir(f.active()))
+        f.add_tab(tab).then(|| f.active().files().then(|| store::tab_dir(f.active())))
     })
     .flatten() else {
         return;
     };
-    report::failures(T::ErrSave, &store::ensure(&[dir]));
+    report::failures(T::ErrSave, &store::ensure(&dir.into_iter().collect::<Vec<_>>()));
     update(h, |_| {});
     super::browse::forget(h);
     bind(h);
+    if note {
+        super::note::begin(h);
+    }
 }
 
 pub(super) fn new_tab(h: HWND) {
-    add(h, None);
+    add(h, None, false);
+}
+
+pub(super) fn new_note(h: HWND) {
+    add(h, None, true);
 }
 
 pub(super) fn new_portal(h: HWND) {
     if let Some(dir) = shell::pick::folder(h) {
-        add(h, Some(dir));
+        add(h, Some(dir), false);
     }
 }
 
@@ -141,11 +152,15 @@ pub(super) fn filter(h: HWND) {
 }
 
 pub(super) fn remove(h: HWND) {
-    let Some((fence, id, portal)) = read(h, |f| (f.tabs.len() > 1).then(|| (f.id, f.active().id, f.active().portal.is_some()))).flatten()
-    else {
+    super::note::finish(h);
+    let ask = |t: &Tab| match &t.note {
+        Some(n) => (!n.is_empty()).then_some(T::ConfirmDeleteNote),
+        None => t.portal.is_none().then_some(T::ConfirmDeleteTab),
+    };
+    let Some((fence, id, ask)) = read(h, |f| (f.tabs.len() > 1).then(|| (f.id, f.active().id, ask(f.active())))).flatten() else {
         return;
     };
-    if !portal && !crate::report::confirm(h, T::ConfirmDeleteTab) {
+    if ask.is_some_and(|q| !crate::report::confirm(h, q)) {
         return;
     }
     let Some((h, tab)) = window(fence).and_then(|h| {
@@ -154,7 +169,7 @@ pub(super) fn remove(h: HWND) {
     }) else {
         return;
     };
-    if tab.portal.is_none() {
+    if tab.files() {
         let errors = actions::evacuate(&store::tab_dir(&tab));
         if !errors.is_empty() {
             report::failures(T::ErrDelete, &errors);

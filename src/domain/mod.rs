@@ -1,4 +1,5 @@
 pub mod anim;
+pub mod autostart;
 pub mod backup;
 pub mod color;
 pub mod columns;
@@ -18,7 +19,9 @@ mod look;
 pub mod matching;
 mod model;
 pub mod names;
+pub mod note;
 pub mod order;
+pub mod pick;
 pub mod pins;
 pub mod privacy;
 #[cfg(test)]

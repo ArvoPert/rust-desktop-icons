@@ -1,3 +1,4 @@
+mod autostart;
 pub mod clip;
 mod data;
 pub mod details;
@@ -10,18 +11,20 @@ mod ops;
 pub mod pick;
 mod reg;
 pub mod system;
+mod task;
 pub mod thumb;
 pub mod vdesk;
 pub mod vwatch;
 mod watch;
 
 use crate::win::wide_path;
+pub use autostart::{RUN, set_autostart, sync_autostart};
 pub use data::files;
 pub use dnd::{DragImage, drag_out, drop_target};
 pub use icons::draw_icon;
-pub use link::{folder_target, link_into, link_target};
+pub use link::{folder_target, link_info, link_into};
 pub use ops::{delete, transfer, transfer_to};
-pub use reg::{NEW_ARG, PORTAL_ARG, RELAUNCH_ARG, UNINSTALL_ARG, light_theme, machine, set_autostart, set_desktop_verbs};
+pub use reg::{NEW_ARG, PORTAL_ARG, RELAUNCH_ARG, UNINSTALL_ARG, games, light_theme, machine, set_desktop_verbs};
 use std::path::{Path, PathBuf};
 pub use watch::{Watch, notify_moved};
 use windows::{

@@ -1,4 +1,4 @@
-use super::super::{bar_font, cell, columns, detail, header, label_font, layout, metrics, title_font, wallpaper::Glass};
+use super::super::{bar_font, cell, columns, detail, header, label_font, layout, metrics, note, title_font, wallpaper::Glass};
 use super::{Sizes, marks};
 use crate::{
     app::with,
@@ -43,17 +43,23 @@ pub(super) fn compose(h: HWND, f: &domain::Fence, ((w, ht), opened): Sizes, open
         let header = columns::Header { spans: &spans, sort, titles };
         let (ft, fi, glyphs, empty) = (title_font(a, h), label_font(a, h), a.icon_font(s(13)), a.t(crate::i18n::T::FilterHint));
         let fq = bar_font(a, h, FW_NORMAL.0);
-        let unavailable = a.t(crate::i18n::T::FolderUnavailable).to_owned();
+        let (unavailable, hint) = (a.t(crate::i18n::T::FolderUnavailable).to_owned(), a.t(crate::i18n::T::NoteHint).to_owned());
         let peeking = crate::visibility::peeking();
         let mask =
             a.view(h).map(|v| v.inside).map(|inside| a.cfg.privacy.mask(inside, crate::visibility::privacy::desktop_active(), peeking));
         let mask = mask.unwrap_or_default();
         let flow = layout::flow(a, h, gw, shape)?;
         let tail = (layout::tail(a, h, gw, (cell, icon)), layout::margin(a, h));
+        let tools = a.view(h).is_some_and(|v| v.note.is_some()).then(|| note::ToolFonts::new(a, h));
+        let rolled = !open && a.view(h)?.unroll == 0.;
+        let note = (!rolled).then(|| note::body(a, h, rows)).flatten();
         let v = a.view(h)?;
-        let rolled = !open && v.unroll == 0.;
         let view_h = if !open && v.unroll < 1. { opened.view_h() } else { g.view_h() };
-        let max = if rolled { 0 } else { grid::max_scroll(v.items.len(), shape.span(gw), view_h, cell, tail) };
+        let max = match &note {
+            _ if rolled => 0,
+            Some(b) => domain::note::max_scroll(b.layout.height + 2 * s(note::PAD), view_h),
+            None => grid::max_scroll(v.items.len(), shape.span(gw), view_h, cell, tail),
+        };
         v.scroll = v.scroll.clamp(0, max);
         let cells: Vec<(usize, i32, i32)> = (0..if rolled { 0 } else { v.items.len() })
             .map(|i| (i, flow.origin(i)))
@@ -63,9 +69,11 @@ pub(super) fn compose(h: HWND, f: &domain::Fence, ((w, ht), opened): Sizes, open
             .collect();
         frame.clip(rows);
         let named = f.look.labels || !shape.icons();
+        let blank = note.as_ref().is_some_and(|b| b.doc.is_empty() && !b.editing);
         let gone = (v.missing && v.items.is_empty() && !rolled).then(|| unavailable.encode_utf16().collect::<Vec<u16>>());
-        let extra = (mask.names, shape.mode, &spans, sort, gone.is_some());
-        let key = (named && (!mask.names || g.head > 0) || gone.is_some())
+        let gone = gone.or_else(|| blank.then(|| hint.encode_utf16().collect()));
+        let extra = (mask.names, shape.mode, &spans, sort, gone.is_some(), rows, note.as_ref().map(|b| (&b.doc, v.scroll)));
+        let key = (named && (!mask.names || g.head > 0) || gone.is_some() || note.is_some())
             .then(|| labels_key(&cells, v, ((w, ht, cell, icon, s(100), fi.0 as isize), (bx0, by0, bx1, by1)), extra));
         let cached = key.and_then(|k| v.labels.take().filter(|l| l.key == k));
         let mut dims = vec![];
@@ -83,8 +91,15 @@ pub(super) fn compose(h: HWND, f: &domain::Fence, ((w, ht), opened): Sizes, open
                 &mut RECT { left: rx0, top: ry0, right: rx1, bottom: ry1 },
                 DT_CENTER | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS,
             );
+            if blank {
+                dims.push((rx0, ry0, rx1, ry1));
+            }
         }
-        if g.head > 0 && key.is_some() && cached.is_none() {
+        if let Some(b) = note.as_ref().filter(|_| key.is_some() && cached.is_none() && !mask.names) {
+            note::text(&frame, b, v.scroll, None, &s);
+            dims.extend(note::done(b, v.scroll));
+        }
+        if g.head > 0 && note.is_none() && key.is_some() && cached.is_none() {
             frame.unclip();
             columns::text(&frame, (fi, glyphs), head, &header, s);
             frame.clip(rows);
@@ -131,7 +146,7 @@ pub(super) fn compose(h: HWND, f: &domain::Fence, ((w, ht), opened): Sizes, open
         } else {
             c.rrect(full, rad, (tone(10, body), tone(-14, body.saturating_add(20))), all, false);
         }
-        if g.head > 0 && !rolled {
+        if g.head > 0 && !rolled && note.is_none() {
             columns::shapes(&mut c, head, &spans, ink, s);
         }
         let glass = f.look.glass.then_some(ink == 0);
@@ -139,19 +154,24 @@ pub(super) fn compose(h: HWND, f: &domain::Fence, ((w, ht), opened): Sizes, open
         marks::highlights(&mut c, &cells, v, (fi, f.look.labels), &k);
         marks::masks(&mut c, &cells, mask, named, &k);
         marks::band(&mut c, &g, v, &k);
+        if let Some(b) = &note {
+            note::under(&mut c, b, v.scroll, v.note.as_ref(), (ink, f.look.glass), (ry0, ry1));
+        }
         c.layer(icons.px(), (0, 0), None, (ry0, ry1));
         marks::scrollbar(&mut c, &g, (v.scroll, max, gw), &k);
         let labels = cached.or_else(|| key.map(|k| frame.labels(k, s(2))));
+        let (lfg, lshade) = match f.look.glass {
+            true => color::glass_text(under),
+            false => (fg, (shade, 190)),
+        };
+        let lfg = f.look.label_color.unwrap_or(lfg);
         if let Some(l) = &labels {
-            match f.look.glass {
-                true => {
-                    let (gfg, gshade) = color::glass_text(under);
-                    frame.layers_with(l, f.look.label_color.unwrap_or(gfg), gshade, all)
-                }
-                false => frame.layers(l, f.look.label_color.unwrap_or(fg), shade, all),
-            }
+            frame.layers_with(l, lfg, lshade, all);
         }
-        v.labels = labels.filter(|_| v.inside || v.filter.is_some());
+        if let Some(b) = note.as_ref().filter(|_| !mask.names) {
+            super::notes(&mut frame, b, v, (lfg, lshade, ink), (head, (ry0, ry1)), tools.as_ref(), &s);
+        }
+        v.labels = labels.filter(|_| v.inside || v.filter.is_some() || v.note.is_some());
         let field = super::super::filter::field(h, v, empty);
         let hint = v.hover.filter(|_| !named && !mask.names).and_then(|i| v.items.get(i)).map(|it| String::from_utf16_lossy(&it.name));
         let hint =

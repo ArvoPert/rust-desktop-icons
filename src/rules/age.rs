@@ -43,7 +43,10 @@ fn age(p: &Path) -> Option<u64> {
 }
 
 pub fn run() {
-    crate::undo::step(expire);
+    crate::undo::step(|| {
+        expire();
+        super::games::recheck();
+    });
 }
 
 fn expire() {

@@ -36,6 +36,9 @@ pub(super) fn metrics_of(h: HWND, look: &Look, mode: Mode) -> (i32, i32) {
 }
 
 pub(super) fn head(h: HWND) -> i32 {
+    if let Some(t) = super::note::head(h) {
+        return t;
+    }
     if mode(h) == Mode::Details { scale(h, HEAD) } else { 0 }
 }
 

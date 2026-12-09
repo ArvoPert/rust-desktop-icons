@@ -89,8 +89,8 @@ impl Config {
             ..other
         }
         .sanitized();
-        let kept: HashSet<u64> = cfg.fences.iter().flat_map(|f| &f.tabs).filter(|t| t.portal.is_none()).map(|t| t.id).collect();
-        let orphans = self.fences.iter().flat_map(|f| &f.tabs).filter(|t| t.portal.is_none() && !kept.contains(&t.id)).cloned().collect();
+        let kept: HashSet<u64> = cfg.fences.iter().flat_map(|f| &f.tabs).filter(|t| t.files()).map(|t| t.id).collect();
+        let orphans = self.fences.iter().flat_map(|f| &f.tabs).filter(|t| t.files() && !kept.contains(&t.id)).cloned().collect();
         let placed = cfg.placed();
         let gone = self.placed().into_iter().filter(|s| !placed.contains(s)).collect();
         Imported { cfg, orphans, gone, foreign: false }

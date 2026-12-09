@@ -16,6 +16,9 @@ fn copy(sel: &[std::path::PathBuf], cut: bool) {
 fn paste(h: HWND) {
     let (Some((files, cut)), Some(f)) = (clip::get(), fence_of(h)) else { return };
     let t = &super::browse::tab(h, f.active().clone());
+    if t.note.is_some() {
+        return;
+    }
     let done = if keep::on() && t.portal.is_none() {
         keep::paste(h, &files, cut, f.id, t.id)
     } else {
@@ -36,6 +39,7 @@ pub(super) fn handle(h: HWND, vk: u16) -> bool {
                 reload(h);
             }
         }
+        VK_F2 | VK_RETURN if super::note::active(h) => super::note::begin(h),
         VK_F2 => sel.first().iter().for_each(|p| edit::item(h, p)),
         VK_RETURN if sel.is_empty() && super::filter::first(h).is_some() => {
             super::filter::first(h).iter().for_each(|p| super::browse::open(h, p, ctrl))

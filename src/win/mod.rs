@@ -22,9 +22,11 @@ use windows::{
 
 mod dialogs;
 mod menus;
+mod token;
 
 pub use dialogs::*;
 pub use menus::*;
+pub use token::{elevated, user_sid};
 
 pub fn wide(s: &str) -> Vec<u16> {
     s.encode_utf16().chain([0]).collect()
@@ -127,25 +129,6 @@ pub fn now_ms() -> f64 {
     let mut t = 0i64;
     let _ = unsafe { QueryPerformanceCounter(&mut t) };
     qpc_ms(t)
-}
-
-pub fn elevated() -> bool {
-    use windows::Win32::{
-        Security::{GetTokenInformation, TOKEN_ELEVATION, TOKEN_QUERY, TokenElevation},
-        System::Threading::{GetCurrentProcess, OpenProcessToken},
-    };
-    static ELEVATED: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
-    *ELEVATED.get_or_init(|| unsafe {
-        let mut token = HANDLE::default();
-        if OpenProcessToken(GetCurrentProcess(), TOKEN_QUERY, &mut token).is_err() {
-            return false;
-        }
-        let (mut e, mut n) = (TOKEN_ELEVATION::default(), 0);
-        let size = size_of::<TOKEN_ELEVATION>() as u32;
-        let ok = GetTokenInformation(token, TokenElevation, Some(&mut e as *mut _ as *mut _), size, &mut n).is_ok();
-        let _ = CloseHandle(token);
-        ok && e.TokenIsElevated != 0
-    })
 }
 
 pub fn allow(h: HWND, messages: &[u32]) {

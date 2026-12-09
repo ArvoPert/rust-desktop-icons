@@ -81,7 +81,7 @@ pub fn sync(rebuild_after: bool) {
             .cfg
             .fences
             .iter()
-            .flat_map(|f| f.tabs.iter().filter(|t| t.portal.is_none()).map(|t| (f.id, t.id, store::tab_dir(t), t.pins.clone())))
+            .flat_map(|f| f.tabs.iter().filter(|t| t.files()).map(|t| (f.id, t.id, store::tab_dir(t), t.pins.clone())))
             .collect(),
     }) else {
         return BUSY.store(false, Ordering::Release);

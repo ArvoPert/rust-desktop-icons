@@ -79,7 +79,8 @@ fn shapes(c: &mut Canvas, f: &Fence, (active, tabs): (Option<usize>, bool), edge
     let (shape, line) = (strip((w, t), edge, s), if edge.0 { 0 } else { t - 1 });
     let r = f.look.corner.px();
     c.rrect(shape, s(r) as f32, (tone(-20, body.saturating_add(50)), tone(-34, body.saturating_add(60))), (0, t), false);
-    c.rrect((s(12), line, w - s(12), line + 1), 0., flat(premul(ink, 34)), (0, t), false);
+    let inset = (s(r) - edge.1.clamp(0, s(16))).max(0);
+    c.rrect((inset, line, w - inset, line + 1), 0., flat(premul(ink, 34)), (0, t), false);
     if n > 1 && tabs {
         if let Some(i) = active {
             let (x0, x1) = segment(w, n, i.min(n - 1));

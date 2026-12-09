@@ -1,7 +1,7 @@
 use super::{Config, Fence, Kind, Sort, inherit::Field, system::Sys};
 use std::path::Path;
 
-pub(super) const FIXTURES: [(&str, &str); 8] = [
+pub(super) const FIXTURES: [(&str, &str); 9] = [
     ("0.1.0", include_str!("fixtures/v0.1.0.json")),
     ("0.7.0", include_str!("fixtures/v0.7.0.json")),
     ("0.7.14", include_str!("fixtures/v0.7.14.json")),
@@ -10,6 +10,7 @@ pub(super) const FIXTURES: [(&str, &str); 8] = [
     ("1.1.0", include_str!("fixtures/v1.1.0.json")),
     ("1.2.0", include_str!("fixtures/v1.2.0.json")),
     ("1.3.0", include_str!("fixtures/v1.3.0.json")),
+    ("1.5.0", include_str!("fixtures/v1.5.0.json")),
 ];
 
 fn load(v: &str) -> Config {
@@ -127,4 +128,21 @@ fn v1_3_low_opacity_stays_and_no_fence_turns_borderless() {
     let (a, b) = (fence(&c, 1), fence(&c, 3));
     assert_eq!((b.look.alpha, custom(b), c.look.alpha), (64, vec![Field::Alpha], 217));
     assert!(!c.look.borderless && !a.look.borderless && !b.look.borderless);
+}
+
+#[test]
+fn v1_5_notes_keep_their_text_fonts_and_sizes() {
+    use super::note::{Doc, fonts};
+    let c = load("1.5.0");
+    let (memo, mixed) = (fence(&c, 1), fence(&c, 2));
+    let text = memo.tabs[0].note.as_deref().unwrap();
+    let doc = Doc::parse(text);
+    assert_eq!(doc.text(), text);
+    assert_eq!((doc.font.map(fonts::name).as_deref(), doc.size), (Some("Georgia"), Some(14)));
+    let cafe = doc.lines[3].styles[0];
+    assert_eq!((cafe.font.map(fonts::name).as_deref(), cafe.size), (Some("Consolas"), Some(18)));
+    assert!(doc.lines[4].text.iter().collect::<String>().ends_with("{brut}"));
+    assert!(!memo.tabs[0].files() && mixed.tabs[0].files() && !mixed.tabs[1].files());
+    assert_eq!((mixed.tab, mixed.tabs[1].note.as_deref()), (1, Some("")));
+    assert_eq!(mixed.tabs[0].kinds, vec![Kind::Games]);
 }

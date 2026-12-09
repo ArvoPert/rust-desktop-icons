@@ -2,6 +2,7 @@ pub mod desk_icons;
 mod fences;
 mod instance;
 mod res;
+pub use res::{installed_fonts, make as res_font, note_font};
 pub mod screens;
 pub mod theme;
 mod view;
@@ -13,9 +14,9 @@ use crate::{
     report, rules, settings, shell, store, tray,
     win::*,
 };
-pub use fences::{duplicate, new_fence, new_portal, rebuild, recover, register_verb};
+pub use fences::{duplicate, new_fence, new_note, new_portal, rebuild, recover, register_verb};
 use std::{cell::RefCell, collections::HashSet, path::PathBuf};
-pub use view::{Filter, Item, Rename, View};
+pub use view::{Filter, Item, Note, Rename, View};
 use windows::{
     Win32::{
         Foundation::*,
@@ -29,11 +30,11 @@ use windows::{
 pub struct App {
     pub cfg: Config,
     pub views: Vec<View>,
-    fonts: Vec<(i32, HFONT)>,
+    fonts: Vec<((u16, i32, u32, u32), HFONT)>,
     glyphs: Vec<(char, HBITMAP)>,
     pub taskbar: u32,
     pub seen: Option<HashSet<PathBuf>>,
-    pub desk: Option<shell::Watch>,
+    pub desk: Vec<shell::Watch>,
     pub panel: Option<settings::Panel>,
     pub dialog: Option<crate::dialog::Dialog>,
     pub sys_drag: Vec<crate::domain::system::Sys>,
@@ -50,7 +51,7 @@ impl App {
             glyphs: vec![],
             taskbar,
             seen: None,
-            desk: None,
+            desk: vec![],
             panel: None,
             dialog: None,
             sys_drag: vec![],
@@ -96,6 +97,7 @@ impl App {
 }
 
 pub fn save_now() {
+    fence::save_notes();
     with(|a| a.save());
     check_save();
 }
@@ -158,13 +160,14 @@ pub fn run() {
         let existed = store::root().join("config.json").exists();
         let (cfg, damaged) = store::load();
         std::thread::spawn(crate::update::clean);
-        if !cfg.autostart {
-            shell::set_autostart(false);
-        }
+        let stopped = shell::sync_autostart(cfg.autostart) != cfg.autostart;
         tray::updates::enable(cfg.auto_update);
         let taskbar = RegisterWindowMessageW(w!("TaskbarCreated"));
         crate::win::allow(tray, &[taskbar]);
         APP.with(|a| *a.borrow_mut() = Some(App::new(cfg, taskbar)));
+        if stopped {
+            change(|c| c.autostart = false);
+        }
         theme::apply(false);
         tray::add_icon(tray);
         recover();

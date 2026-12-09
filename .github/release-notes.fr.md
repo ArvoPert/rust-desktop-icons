@@ -1,21 +1,14 @@
-## Nouveautés de Rust Desktop Icons 1.4.1
+## Nouveautés de Rust Desktop Icons 1.5.0
 
 ### Nouveau
 
-- **Hauteur automatique pour les zones à barre latérale :** la zone grandit et rétrécit avec ses icônes, il suffit de régler sa largeur. Si vous l'utilisiez déjà, vérifiez la largeur de ces zones après la mise à jour (issue #6).
+- **Des notes sur le bureau :** une zone ou un onglet peut contenir du texte au lieu d'icônes (icône de la barre des tâches → Nouvelle note, ou Onglets → Nouvel onglet note). Cliquez dedans pour écrire, avec gras, italique, souligné, titres, listes, tâches à cocher, couleurs, et une police et une taille comme dans un traitement de texte.
+- **Jeux rangés automatiquement :** les raccourcis de jeux Steam, Epic, EA, Ubisoft, GOG, Battle.net, Riot, Xbox, itch.io et d'autres vont dans la zone qui regroupe les Jeux, tout comme les jeux auxquels Windows vous a déjà vu jouer.
 
 ### Améliorations
 
-- **Dossier absent signalé :** une zone qui affiche un dossier débranché ou hors ligne l'indique, puis se recharge seule à son retour.
-- **Messages clairs :** l'appli vous prévient quand quelque chose ne peut pas fonctionner (raccourci déjà pris, presse-papiers, tri automatique…) au lieu d'échouer en silence.
-- **Plus rapide et plus sûr :** affichage plus fluide et mises à jour mieux protégées.
-
-### Corrections
-
-- **Réparer l'appli fonctionne de nouveau** après une mise à jour automatique (erreur 1603, issue #5).
-- **Plus de barre de défilement inutile** sur les zones latérales (issue #6).
-- **La molette défile dans le bon sens** sur les zones dont la barre est en bas.
-- **Vos fichiers sont mieux protégés :** le tri automatique et le renommage ne déplacent ni n'écrasent plus rien par erreur.
-- **Le mode confidentialité masque bien tout,** y compris dans la recherche.
-- **Annuler (Ctrl+Z) fonctionne sur plus d'actions.**
-- **Plusieurs petits défauts corrigés :** miniatures manquantes, « & » absents des menus, filtre qui restait actif, zones bloquées en chargement.
+- **Démarre dès l'ouverture de session :** Rust Desktop Icons n'attend plus tous les autres programmes de démarrage, ce qui pouvait prendre plusieurs minutes. Pour le désactiver, utilisez son option « Lancer au démarrage de Windows ».
+- **Raccourcis rangés selon ce qu'ils ouvrent :** un raccourci vers un document, une image ou un dossier va avec les documents, les images ou les dossiers, et non avec les applications.
+- **Beaucoup plus de types de fichiers reconnus :** photos RAW, fichiers Office avec macros, livres numériques, paquets d'applications, scripts, etc.
+- **Les nouveaux jeux se rangent seuls :** un raccourci de jeu que Windows ne connaissait pas encore est rangé dès que vous y avez joué.
+- **Les raccourcis de tous les utilisateurs rangés aussi :** avec « Garder les fichiers sur le Bureau », les raccourcis installés sur le bureau partagé sont rangés comme les vôtres.

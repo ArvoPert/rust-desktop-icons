@@ -41,7 +41,7 @@ pub fn toggle_autostart() {
 pub fn autostart(on: bool) -> bool {
     let done = shell::set_autostart(on);
     if !done {
-        crate::report::alert(crate::i18n::T::ErrSave, r"HKCU\Software\Microsoft\Windows\CurrentVersion\Run");
+        crate::report::alert(crate::i18n::T::ErrSave, &format!(r"Task Scheduler, HKCU\{}", shell::RUN));
     }
     done
 }

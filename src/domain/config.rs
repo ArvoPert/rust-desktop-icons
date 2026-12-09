@@ -113,7 +113,7 @@ impl Config {
     }
 
     pub fn rule_target(&self, kind: Kind) -> Option<(u64, u64)> {
-        self.fences.iter().find_map(|f| f.tabs.iter().find(|t| t.portal.is_none() && t.kinds.contains(&kind)).map(|t| (f.id, t.id)))
+        self.fences.iter().find_map(|f| f.tabs.iter().find(|t| t.files() && t.kinds.contains(&kind)).map(|t| (f.id, t.id)))
     }
 
     pub fn rule_for(&self, kinds: &[Kind]) -> Option<(u64, u64)> {
@@ -141,6 +141,7 @@ impl Config {
             }
             t.system.retain(|s| seen.insert(*s));
         }
+        self.sanitize_notes();
         self.sanitize_rules();
         self.look = self.look.sanitized();
         self.inherit();

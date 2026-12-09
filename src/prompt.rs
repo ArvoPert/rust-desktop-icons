@@ -30,7 +30,7 @@ fn open(initial: &str, empty: bool, done: impl FnOnce(String) + 'static) {
     let (w, ht) = (sys_scale(360), sys_scale(30));
     let (x, y) = (area.left + (area.right - area.left - w) / 2, area.top + (area.bottom - area.top) / 3);
     let font = with(|a| a.font(sys_scale(15), FW_NORMAL.0)).unwrap_or_default();
-    if let Some(e) = edit_popup(owner, RECT { left: x, top: y, right: x + w, bottom: y + ht }, initial, font, false) {
+    if let Some(e) = edit_popup(owner, RECT { left: x, top: y, right: x + w, bottom: y + ht }, initial, font, Field::Line) {
         ACTIVE.with(|a| *a.borrow_mut() = Some((e, Box::new(done), empty)));
     }
 }

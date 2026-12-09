@@ -1,16 +1,9 @@
 pub mod age;
+mod games;
 
 use crate::{
-    app::with,
-    domain::Config,
-    domain::kind::{candidates, ignored},
-    domain::pins::key,
-    fence,
-    i18n::T,
-    keep, report, shell,
-    shell::hide::Desk,
-    store, tray,
-    win::buttons_down,
+    app::with, domain::Config, domain::kind::ignored, domain::pins::key, fence, i18n::T, keep, report, shell, shell::hide::Desk, store,
+    tray, win::buttons_down,
 };
 use std::{
     collections::HashSet,
@@ -32,9 +25,13 @@ fn settled(p: &Path) -> bool {
     [m.modified(), m.created()].into_iter().flatten().filter_map(|t| t.elapsed().ok()).all(|age| age >= SETTLE)
 }
 
-fn entries(desk: &Path) -> Option<HashSet<PathBuf>> {
-    let list = fs::read_dir(desk).map(|d| d.flatten().map(|e| e.path()).collect());
-    list.map_err(|e| report::log(&format!("auto-sort: cannot list the desktop ({e})"))).ok()
+fn entries(desks: &[PathBuf]) -> Option<HashSet<PathBuf>> {
+    let mut all = HashSet::new();
+    for d in desks {
+        let list = fs::read_dir(d).map_err(|e| report::log(&format!("auto-sort: cannot list {} ({e})", d.display()))).ok()?;
+        all.extend(list.flatten().map(|e| e.path()));
+    }
+    Some(all)
 }
 
 fn movable(p: &Path) -> bool {
@@ -56,9 +53,10 @@ pub fn watch(tray: HWND) {
 }
 
 pub fn bind(tray: HWND) {
-    let Some(desk) = shell::desktop() else { return report::log("auto-sort: no desktop folder") };
-    let (seen, w) = (entries(&desk), shell::Watch::new(tray, &desk, WM_DESK));
-    if w.is_none() && with(|a| a.cfg.auto_sort) == Some(true) {
+    let desks = shell::desktops();
+    let Some(desk) = desks.first() else { return report::log("auto-sort: no desktop folder") };
+    let (seen, w) = (entries(&desks), desks.iter().filter_map(|d| shell::Watch::new(tray, d, WM_DESK)).collect::<Vec<_>>());
+    if w.is_empty() && with(|a| a.cfg.auto_sort) == Some(true) {
         report::cannot_start(T::AutoSort, &desk.display().to_string());
     }
     with(|a| {
@@ -97,26 +95,27 @@ fn sort(tray: bool, all: bool) {
         tray::timers::set(TIMER, None);
     }
     keep::reconcile();
-    let Some(desk) = shell::desktop() else { return };
+    let (desks, user) = (shell::desktops(), shell::desktop());
     let Some((cfg, seen)) = with(|a| (a.cfg.clone(), a.seen.clone())) else { return };
     let (mut moved, mut errors, mut pending) = (0, vec![], HashSet::new());
-    let pinned = cfg.pin_keys();
-    let Some(listed) = entries(&desk) else { return };
-    let loose: Vec<PathBuf> = listed.into_iter().filter(|p| movable(p) && !pinned.contains(&key(p))).collect();
+    let (pinned, keep) = (cfg.pin_keys(), cfg.keep_on_desktop && keep::live());
+    let Some(listed) = entries(&desks) else { return };
+    let reach = |p: &Path| keep || p.parent() == user.as_deref();
+    let loose: Vec<PathBuf> = listed.into_iter().filter(|p| reach(p) && movable(p) && !pinned.contains(&key(p))).collect();
     let fresh: Vec<PathBuf> = seen.map_or(vec![], |seen| loose.iter().filter(|p| !seen.contains(*p)).cloned().collect());
     if all || cfg.auto_sort {
-        let keep = cfg.keep_on_desktop && keep::live();
+        let known = games::Known::new();
         for p in if all { loose } else { fresh.clone() } {
             if !all && !settled(&p) {
                 pending.insert(p);
                 continue;
             }
-            let target = shell::link_target(&p);
-            let kinds = candidates(p.extension().and_then(|e| e.to_str()), p.is_dir(), target.as_deref());
+            let kinds = games::kinds(&p, &known);
             match cfg.target_for(&store::name(&p), &kinds).map(|ft| put(&cfg, &p, ft, keep)) {
                 Some(Ok(true)) => moved += 1,
                 Some(Err(e)) => errors.push(e),
-                _ => {}
+                Some(Ok(false)) => {}
+                None => games::wait(&p, &kinds),
             }
         }
     }
@@ -124,7 +123,7 @@ fn sort(tray: bool, all: bool) {
     if !uncover(&left) {
         pending.extend(left);
     }
-    if let Some(now) = entries(&desk) {
+    if let Some(now) = entries(&desks) {
         with(|a| a.seen = Some(now.into_iter().filter(|p| !pending.contains(p)).collect()));
     }
     if tray && !pending.is_empty() {

@@ -34,7 +34,8 @@ the exe must never import `VCRUNTIME140.dll` (a clean Windows does not have it; 
   `Corner` radius 0/4/6/8/12/16 px, `glass`: Glass theme, opacity 10-100 % (`PERCENTS`, `MIN` = 10 %; Glass fades its frost below 30 %: `frost::veil`),
   `borderless`: "No title area" (issue #5): an open, non-rolled fence reserves no bar (`layout::borderless`, `chrome` without the bar, `Geo.over`: the body is the whole window); touching the bar-side edge sets `View.reveal` (`peek::reveal`) and the bar is drawn over the icons until the mouse leaves it; `Geo.bar` is 0 while hidden, so tabs/caption hit tests ignore it), `theme.rs` (`Theme` Dark/Light/Auto, `Config::retheme` swaps only the default fence color),
   `history.rs` (undo steps: config before + file ops, nesting, cap 20, `rebase` so an undo is never recorded), `config.rs` (Config, recycle placement), `kind.rs` (file types + game
-  shortcut detection for rules; `Kind::Other` = "Everything else", the inbox rule `Config::rule_for` falls back to),
+  shortcut detection for rules: store markers and `Games`/`Jeux` folders (`is_game`), or `known`: the exe, its folder or the folder above one
+  Windows Game Bar recorded (`shell::games` reads `HKCU\System\GameConfigStore\Children`); a shortcut's own target kind comes before Apps (`candidates`); `Kind::Other` = "Everything else", the inbox rule `Config::rule_for` falls back to),
   `order.rs` (per-tab sort + custom order, `Tab.desc` reverses any sort but Custom),
   `columns.rs` (per-tab view `Mode` Icons/List/Details/Tiles/Content: `Tab.view` None follows `look.list`; Details columns:
   `Tab.columns` None = defaults, Name is implicit, first and takes the rest; `spans`/`edge`/`resize`/`toggle`, `click` sorts then reverses), `anim.rs`, `grid.rs` (`Flow`: item positions with `Align` left/center/right,
@@ -66,6 +67,14 @@ the exe must never import `VCRUNTIME140.dll` (a clean Windows does not have it; 
   `privacy.rs` (`Privacy`: privacy mode, what to mask and when to reveal (hover / desktop in use / never) -> `Mask`; the fence render
   draws gray bars for names, plain squares for icons and dots for titles; `visibility/privacy.rs` follows the foreground window for
   the desktop reveal; hover reveal and portals (magnifier) re-render on mouse enter/leave, plain fences still do not).
+  `note/` (note tabs: `Tab.note` Some = the tab holds text, no folder; `Tab::files` is the test for tabs that hold files (not a portal,
+  not a note) used by rules, Move to, keep mode, deletion; `clean` keeps lines, caps `MAX` chars; `doc/` rich text stored as light
+  markup: line marks `# `/`## `/`- `/`1. `/`[ ] `/`[x] `, inline toggles `**` `*` `__`, `{#bbggrr}`..`{/}` colors (COLORREF), `\` escapes;
+  `{f|Name}`..`{/f}` font and `{s|pt}`..`{/s}` size runs (`Style.font` is an interned id: `fonts::id`/`name`), and a first line `{note|Name|pt}` for
+  the whole note (`Doc.font`/`size`); `fonts.rs` (default Comic Sans MS 12 pt, else Segoe UI: `app::note_font`; recommended list, font menu, sizes in points);
+  `wrap.rs` lays rows out with per-character ascents/descents (`Shape`): a row is as tall as its biggest text, runs share `Row.base`;
+  word wrap + caret/hit/selection geometry from per-character advances; `edit/` the `Editor`: `set_font`/`set_size` (selection, else the whole note), insert, Enter continues lists,
+  Backspace drops a mark, styles on the selection or pending for typing, blocks, tasks, words, undo/redo grouping typing, `MAX`),
   `recover.rs` (`Config::orphans`/`recover`: non-empty `fences/<id>` folders no tab uses come back at startup in a
   "Recovered files" fence, `app::recover` + `store::filled_dirs`). Test-only: `upgrade.rs` loads real configs of every
   released shape (`fixtures/v*.json`, add one when the config format changes), `props.rs` proptest invariants (grid,
@@ -95,7 +104,9 @@ the exe must never import `VCRUNTIME140.dll` (a clean Windows does not have it; 
   shares the settings look through `layered/chrome.rs` (background, close button, outline, and the dark/light `Palette` chosen by
   `app/theme.rs`: Auto reads `AppsUseLightTheme`, the tray re-applies it on WM_SETTINGCHANGE "ImmersiveColorSet"). Fence lines/hover use
   `color::ink` of their own color, so light fences get dark ink.
-  `rules/` desktop watcher + auto-sort (`mod.rs`; files younger than 10 s are retried later; `put` is the shared mover),
+  `rules/` desktop watcher + auto-sort (`mod.rs`; files younger than 10 s are retried later; `put` is the shared mover; both the user and the
+  Public desktop are watched, Public items are sorted only in keep mode (moving them needs admin rights); `games.rs` classifies an item and
+  keeps shortcuts that were not games when sorted, rechecked on the hourly `AGE` tick so a game sorts itself once Windows has seen it run),
   `rules/age.rs` age rules (tray timer `AGE`: 1 min after start, then hourly; debug `RDI_AGE_MS` shortens it); new desktop files Explorer drops under a
   fence are moved to a free visible cell (`Desk::uncover` with `fence::footprints`, never while a button is down); `prefs.rs` global prefs;
   `report.rs` errors: `report::alert` (dialog + `errors.log`), `report::tell` (information, no log), `report::cannot_start(T, err)`
@@ -152,7 +163,15 @@ the exe must never import `VCRUNTIME140.dll` (a clean Windows does not have it; 
   (max 32 px) left of a one-line name; grid helpers get `Cell::span` (columns x row height)), `modes.rs` (`mode`, `metrics`, `shape`, `head`,
   `spans` of the active tab), `detail.rs` (secondary lines: Details columns, Tiles type/size, Content date/size, dimmed in the mask),
   `columns.rs` (Details header: click sorts, edge drag resizes (`View.resize`, saved on release), right-click toggles columns, paint),
-  `tabs.rs` tabs/portals, `anim.rs` unroll + chameleon fade, `peek.rs` hover, `menu.rs`, `actions.rs`, `title.rs` rename,
+  `tabs.rs` tabs/portals/notes, `note/` (note tab edited in place, no child window: `View.note` holds the `Editor`; one click in the
+  text starts editing at that spot (a task box click only toggles it), Enter/F2/"Edit note" at the end; `shape.rs` lays the doc out with
+  Segoe UI variants (`App::styled`: italic/underline/strike) measured by `layered::extents`; `paint.rs` draws default-color runs through the
+  label mask (cached), each other color and the task checks in extra mask passes, selection and boxes on the canvas, our own caret (system
+  caret kept hidden at the same spot for IMEs); `toolbar.rs` (B/I/U, H1/H2, bullets, numbers, tasks, color with a palette row, font and size boxes that open `pick/` (Word-like drop-down: a WS_EX_NOACTIVATE popup, so the note keeps the focus and forwards keys,
+  type-ahead and the wheel; every installed font drawn in its own face, recommended ones first; list state `domain/pick.rs`); the toolbar wraps into rows) lives in the
+  `Geo.head` strip while editing (`modes::head`); `input.rs` mouse (drag selects, double click selects a word), `keys.rs` keys and
+  clipboard text (`shell::clip::text`); Escape, Ctrl+Enter, focus loss, tab switch save (`finish`), plus a 2 s idle autosave (`SAVE` timer);
+  a rolled note fence stays open while editing; drops and paste of files on a note tab are ignored; E2E `note_e2e`), `anim.rs` unroll + chameleon fade, `peek.rs` hover, `menu.rs`, `actions.rs`, `title.rs` rename,
   `drop.rs` (from outside / onto a tab header / reorder inside a tab), `target.rs` (IDropTarget; an item under the cursor
   that accepts drops gets it through its own shell IDropTarget; drags of items already in fences only go into folders), `select.rs` (click,
   Ctrl+click, rubber band, drag out), `arrange.rs` (per-tab sort and rules submenus), `browse.rs` (folders and folder shortcuts (`.lnk` to a folder without arguments, `shell::folder_target`) opened inside
@@ -222,7 +241,14 @@ the exe must never import `VCRUNTIME140.dll` (a clean Windows does not have it; 
   Menu helpers: `examples/support/menu.rs` finds entries by text (`pick(&["Behavior", "Lock position"])`, `checked`: our
   menus show checks as a trailing "	✓"); `clip.rs` puts files on the clipboard. E2E runs move the real mouse: any user
   input meanwhile (even a screenshot) makes them fail.
-- `installer/main.wxs` per-user MSI (installs to `%LOCALAPPDATA%\Programs`, owns the HKCU Run value).
+- `installer/main.wxs` per-user MSI (installs to `%LOCALAPPDATA%\Programs`). Start with Windows is a per-user logon task, not the Run key
+  (Windows starts Run entries one by one, 30 s apart, so RDI came up minutes late): `domain/autostart.rs` (task XML: logon trigger for this
+  user, least privilege, priority 4, no time limit, battery allowed; user and task name from the account SID, `win::user_sid`), `shell/task.rs` (Task Scheduler COM, needs COM
+  initialized), `shell/autostart.rs` (`set_autostart`; the Run value is only a fallback when the task cannot be registered; `sync_autostart`
+  at startup migrates the Run value to the task and turns autostart off if Task Manager's Startup apps disabled the entry: the
+  `StartupApproved` value alone, since the old MSI removes the Run value before the new exe starts);
+  `--uninstall` removes both. Debug builds never touch either. Sandbox: `rdi-sandbox/bundle/autostart.ps1` (1.4.0 -> current, disabled entry kept off, task run, a chain started from
+  the task outlives it, uninstall) and `logon.ps1` (started by the task before Explorer).
 
 ## Conventions
 - User wants terse code: no comments, compact formatting (`rustfmt.toml` max_width 140).

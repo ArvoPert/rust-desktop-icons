@@ -49,6 +49,9 @@ fn thumb(p: &Path, size: Option<i32>) -> Option<crate::shell::thumb::Thumb> {
 }
 
 fn load(tab: &Tab, how: (Option<i32>, bool)) -> (Vec<Item>, bool) {
+    if tab.note.is_some() {
+        return (vec![], false);
+    }
     let listed = fs::read_dir(store::tab_dir(tab));
     let missing = listed.is_err();
     (items(tab, listed.into_iter().flatten().flatten().map(|e| e.path()), how), missing)

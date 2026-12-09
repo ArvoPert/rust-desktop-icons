@@ -6,6 +6,9 @@ use windows::Win32::{
 };
 
 pub const RENAME: char = '\u{E8AC}';
+pub const NOTE: char = '\u{E70B}';
+pub const BULLETS: char = '\u{E8FD}';
+pub const TASKS: char = '\u{E73A}';
 pub const COLOR: char = '\u{E790}';
 pub const OPACITY: char = '\u{E706}';
 pub const SIZE: char = '\u{E80A}';

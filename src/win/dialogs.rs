@@ -1,8 +1,17 @@
 use super::*;
 
-pub fn edit_popup(owner: HWND, r: RECT, text: &str, font: HFONT, center: bool) -> Option<HWND> {
-    let align = if center { ES_CENTER } else { ES_LEFT };
-    let style = WS_POPUP | WS_VISIBLE | WS_BORDER | WINDOW_STYLE((align | ES_AUTOHSCROLL) as u32);
+#[derive(Clone, Copy, PartialEq)]
+pub enum Field {
+    Line,
+    Center,
+}
+
+pub fn edit_popup(owner: HWND, r: RECT, text: &str, font: HFONT, field: Field) -> Option<HWND> {
+    let kind = match field {
+        Field::Line => ES_LEFT | ES_AUTOHSCROLL,
+        Field::Center => ES_CENTER | ES_AUTOHSCROLL,
+    };
+    let style = WS_POPUP | WS_VISIBLE | WS_BORDER | WINDOW_STYLE(kind as u32);
     let (w, ht) = (r.right - r.left, r.bottom - r.top);
     let ex = WS_EX_TOOLWINDOW | WS_EX_TOPMOST;
     unsafe {
@@ -31,7 +40,7 @@ pub fn edit_popup(owner: HWND, r: RECT, text: &str, font: HFONT, center: bool) -
 }
 
 pub fn take_text(e: HWND) -> String {
-    let mut buf = [0u16; 260];
+    let mut buf = vec![0u16; unsafe { GetWindowTextLengthW(e) }.max(0) as usize + 1];
     let n = unsafe { GetWindowTextW(e, &mut buf) } as usize;
     unsafe { DestroyWindow(e).ok() };
     String::from_utf16_lossy(&buf[..n])

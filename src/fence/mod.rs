@@ -27,6 +27,7 @@ mod modes;
 mod moveto;
 mod native;
 mod nav;
+mod note;
 mod owner;
 mod pacer;
 mod paint;
@@ -54,6 +55,11 @@ use windows::{
 pub use actions::evacuate;
 pub use edit::key;
 pub use items::{reload, reload_all, windows as hwnds};
+pub use note::{open_new as edit_note, save_all as save_notes};
+
+pub fn writing(h: HWND) -> bool {
+    note::editing(h)
+}
 pub use owner::{ADOPT, adopt, bind as bind_owner};
 pub use paint::render;
 pub use tabs::bind;
@@ -67,6 +73,7 @@ const TITLE: i32 = 34;
 const GLASS_TITLE: i32 = 40;
 const BORDER: i32 = 6;
 const MK_CONTROL: usize = 0x0008;
+const MK_SHIFT: usize = 0x0004;
 const RELOAD: usize = 1;
 const PEEK: usize = 2;
 const PREPARE: usize = 5;
@@ -126,6 +133,7 @@ fn restyle(h: HWND) {
 
 pub fn register_classes() {
     guides::register_class();
+    note::register_pick();
     host::register_class();
 }
 
@@ -137,10 +145,15 @@ pub unsafe extern "system" fn proc(h: HWND, m: u32, wp: WPARAM, lp: LPARAM) -> L
     match m {
         WM_NCHITTEST => return LRESULT(layout::hit(h, lp) as isize),
         WM_MOUSEACTIVATE => return LRESULT(if (lp.0 & 0xFFFF) as u32 == HTCLIENT { MA_ACTIVATE } else { MA_NOACTIVATE } as isize),
+        WM_KEYDOWN if note::key(h, wp.0 as u16) => {}
         WM_KEYDOWN if crate::undo::shortcut(wp.0 as u16) => crate::undo::undo(),
-        WM_CHAR if filter::typed(h, wp) => {}
-        WM_SETFOCUS => filter::focus(h),
+        WM_CHAR if note::typed(h, wp) || filter::typed(h, wp) => {}
+        WM_SETFOCUS => {
+            filter::focus(h);
+            note::focus(h);
+        }
         WM_KILLFOCUS => {
+            note::finish(h);
             filter::left(h);
             browse::left(h, HWND(wp.0 as _));
         }
@@ -183,21 +196,23 @@ pub unsafe extern "system" fn proc(h: HWND, m: u32, wp: WPARAM, lp: LPARAM) -> L
         }
         WM_NCRBUTTONUP if wp.0 as u32 == HTCAPTION => peek::keep_open(h, || crate::undo::step(|| menu::context(h))),
         WM_LBUTTONDBLCLK if crate::undo::step(|| columns::down(h, xy(lp))) => {}
+        WM_LBUTTONDBLCLK if note::double(h, xy(lp)) => {}
         WM_LBUTTONDBLCLK => items::item_at(h, xy(lp)).iter().for_each(|p| browse::open(h, p, wp.0 & MK_CONTROL != 0)),
         WM_LBUTTONDOWN => crate::undo::step(|| {
-            if !columns::down(h, xy(lp)) {
+            if !note::down(h, xy(lp), wp.0 & MK_SHIFT != 0) && !columns::down(h, xy(lp)) {
                 select::down(h, xy(lp), wp.0 & MK_CONTROL != 0);
             }
         }),
+        WM_LBUTTONUP | WM_CAPTURECHANGED if note::up(h) => {}
         WM_LBUTTONUP | WM_CAPTURECHANGED if !columns::up(h) => select::up(h),
-        WM_SETCURSOR if (lp.0 & 0xFFFF) as u32 == HTCLIENT && columns::cursor(h) => return LRESULT(1),
+        WM_SETCURSOR if (lp.0 & 0xFFFF) as u32 == HTCLIENT && (note::cursor(h) || columns::cursor(h)) => return LRESULT(1),
         WM_CONTEXTMENU => peek::keep_open(h, || crate::undo::step(|| menu::context(h))),
         WM_MOUSEMOVE => {
             track_leave(h);
             tabs::off_bar(h);
             peek::enter(h);
             peek::reveal(h, xy(lp));
-            if !columns::track(h, xy(lp)) && !select::track(h, xy(lp)) {
+            if !note::track(h, xy(lp)) && !columns::track(h, xy(lp)) && !select::track(h, xy(lp)) {
                 items::hover(h, items::index_at(h, xy(lp)));
             }
         }
@@ -206,6 +221,7 @@ pub unsafe extern "system" fn proc(h: HWND, m: u32, wp: WPARAM, lp: LPARAM) -> L
             peek::check(h);
         }
         WM_NCMOUSELEAVE => peek::check(h),
+        WM_MOUSEWHEEL if note::pick_wheel(wheel(wp)) => {}
         WM_MOUSEWHEEL if wp.0 & MK_CONTROL != 0 => {
             if let Some(f) = fence_of(h) {
                 crate::undo::step(|| items::set_icon(h, icons::step(f.look.icon, wheel(wp) > 0)));
@@ -236,7 +252,8 @@ pub unsafe extern "system" fn proc(h: HWND, m: u32, wp: WPARAM, lp: LPARAM) -> L
         WM_TIMER if wp.0 == PEEK => peek::check(h),
         pacer::WM_FRAME => anim::tick(h),
         WM_TIMER if wp.0 == PREPARE => paint::prepare(h),
-        WM_TIMER if wp.0 == CARET => filter::blink(h),
+        WM_TIMER if wp.0 == CARET && !note::blink(h) => filter::blink(h),
+        WM_TIMER if wp.0 == note::SAVE => note::save(h),
         WM_TIMER if wp.0 == MISSING => loader::retry(h),
         WM_COMMAND if (wp.0 >> 16) as u32 == EN_KILLFOCUS => edit::finish(h, true),
         _ => return unsafe { DefWindowProcW(h, m, wp, lp) },
