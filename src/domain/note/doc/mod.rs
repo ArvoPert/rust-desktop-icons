@@ -80,10 +80,10 @@ impl Line {
 
     pub fn runs(&self, a: usize, b: usize) -> Vec<(usize, usize, Style)> {
         let mut out: Vec<(usize, usize, Style)> = vec![];
-        for i in a..b.min(self.len()) {
+        for (i, &s) in self.styles.iter().enumerate().take(b.min(self.len())).skip(a) {
             match out.last_mut() {
-                Some(r) if r.2 == self.styles[i] => r.1 = i + 1,
-                _ => out.push((i, i + 1, self.styles[i])),
+                Some(r) if r.2 == s => r.1 = i + 1,
+                _ => out.push((i, i + 1, s)),
             }
         }
         out
