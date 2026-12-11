@@ -71,6 +71,9 @@ pub(super) fn reveal(h: HWND, p: (i32, i32)) {
 }
 
 pub(super) fn toggle(h: HWND) {
+    if read(h, |f| f.hidden_title() || f.compact_bar()) == Some(true) {
+        return;
+    }
     let (top, bottom) = (window_rect(h).top, layout::side(h) == Side::Bottom);
     view(h, |v| v.hold = true);
     update(h, |f| {

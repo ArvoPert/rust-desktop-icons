@@ -69,6 +69,7 @@ pub struct Geo {
     pub gap: i32,
     pub head: i32,
     pub over: bool,
+    pub inset: (i32, i32),
 }
 
 impl Geo {
@@ -99,16 +100,17 @@ impl Geo {
 
     pub fn grid_w(&self) -> i32 {
         let (x0, _, x1, _) = self.body();
-        if self.side.vertical() { x1 - x0 - self.gap } else { x1 - x0 }
+        (if self.side.vertical() { x1 - x0 - self.gap } else { x1 - x0 }) - self.inset.0
     }
 
     pub fn view_h(&self) -> i32 {
         let (_, y0, _, y1) = self.body();
-        (if self.side.vertical() { y1 - y0 } else { y1 - y0 - self.gap }) - self.head
+        (if self.side.vertical() { y1 - y0 } else { y1 - y0 - self.gap }) - self.head - self.inset.1
     }
 
     pub fn to_window(self, (x, y): (i32, i32)) -> (i32, i32) {
-        let ((x0, y0, x1, y1), g, y) = (self.body(), self.gap, y + self.head);
+        let ((x0, y0, x1, y1), g) = (self.body(), self.gap);
+        let (x, y) = (x + self.inset.0, y + self.head + self.inset.1);
         match self.side {
             Side::Top => (x0 + x, y0 + g + y),
             Side::Bottom => (x0 + x, y1 - g - y),
@@ -119,12 +121,13 @@ impl Geo {
 
     pub fn to_content(self, (px, py): (i32, i32)) -> (i32, i32) {
         let ((x0, y0, x1, y1), g, k) = (self.body(), self.gap, self.head);
-        match self.side {
+        let (x, y) = match self.side {
             Side::Top => (px - x0, py - y0 - g - k),
             Side::Bottom => (px - x0, y1 - g - k - py),
             Side::Left => (px - x0 - g, py - y0 - k),
             Side::Right => (x1 - g - px, py - y0 - k),
-        }
+        };
+        (x - self.inset.0, y - self.inset.1)
     }
 
     pub fn head_rect(&self) -> Rect {
@@ -133,11 +136,16 @@ impl Geo {
 
     pub fn rows(&self) -> Rect {
         let ((x0, y0, x1, y1), g, k) = (self.body(), self.gap, self.head);
-        match self.side {
+        let (x0, y0, x1, y1) = match self.side {
             _ if k == 0 => (x0, y0, x1, y1),
             Side::Top => (x0, y0 + g + k, x1, y1),
             Side::Bottom => (x0, y0, x1, y1 - g - k),
             _ => (x0, y0 + k, x1, y1),
+        };
+        match self.side {
+            Side::Top | Side::Left => (x0 + self.inset.0, y0 + self.inset.1, x1, y1),
+            Side::Bottom => (x0 + self.inset.0, y0, x1, y1 - self.inset.1),
+            Side::Right => (x0, y0 + self.inset.1, x1 - self.inset.0, y1),
         }
     }
 

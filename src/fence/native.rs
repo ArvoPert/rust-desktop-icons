@@ -12,6 +12,7 @@ use windows::Win32::{
 };
 
 const HERE: usize = 0xFFF;
+const FENCE_MENU: usize = 0xFFE;
 
 pub(super) fn show(h: HWND, paths: &[PathBuf], at: (i32, i32)) {
     let extended = key_down(VK_SHIFT);
@@ -25,10 +26,14 @@ pub(super) fn show(h: HWND, paths: &[PathBuf], at: (i32, i32)) {
     if let Some(label) = with(|a| a.t(T::OpenInFence)).filter(|_| folder.is_some()) {
         native.prepend_item(label, HERE);
     }
+    if super::read(h, |f| f.hidden_title()) == Some(true) {
+        native.prepend_item("Fence menu…", FENCE_MENU);
+    }
     view(h, |v| v.native = Some(native.cm.clone()));
     let pick = native.track(super::host::for_menu(h), at);
     view(h, |v| v.native = None);
     match pick {
+        Pick::Own(FENCE_MENU) => super::menu::fence_menu(h),
         Pick::Own(HERE) => folder.iter().for_each(|p| super::browse::enter(h, p)),
         Pick::Own(k) if k < targets.len() => moveto::run(h, paths.to_vec(), targets.swap_remove(k)),
         Pick::Shell(id) if native.verb(id).eq_ignore_ascii_case("rename") => paths.first().iter().for_each(|p| edit::item(h, p)),

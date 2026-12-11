@@ -89,6 +89,7 @@ fn open(f: &Fence) -> Vec<String> {
     };
     with(|a| a.views.push(View::new(h, f)));
     fence::bind(h);
+    fence::init_appbar(h);
     errors
 }
 

@@ -130,6 +130,26 @@ pub fn with<R>(f: impl FnOnce(&mut App) -> R) -> Option<R> {
     APP.with(|a| a.try_borrow_mut().ok()?.as_mut().map(f))
 }
 
+#[cfg(test)]
+pub(crate) fn with_test_fence<R>(h: HWND, fence: Fence, items: Vec<Item>, run: impl FnOnce() -> R) -> R {
+    struct Reset;
+    impl Drop for Reset {
+        fn drop(&mut self) {
+            APP.with(|a| *a.borrow_mut() = None);
+        }
+    }
+    APP.with(|a| {
+        assert!(a.borrow().is_none());
+        let mut app = App::new(Config { fences: vec![fence.clone()], ..Config::default() }, 0);
+        let mut view = View::new(h, &fence);
+        view.items = items;
+        app.views.push(view);
+        *a.borrow_mut() = Some(app);
+    });
+    let _reset = Reset;
+    run()
+}
+
 pub fn run() {
     if std::env::args().any(|a| a == shell::UNINSTALL_ARG) {
         return crate::uninstall::run();
@@ -190,6 +210,7 @@ pub fn run() {
         tray::launch(tray, ask);
         crate::whatsnew::show(existed);
         tray::updates::spawn(tray);
+        crate::trilium::init();
         let mut msg = MSG::default();
         while GetMessageW(&mut msg, None, 0, 0).as_bool() {
             if !crate::visibility::key(&msg) && !crate::prompt::key(&msg) && !fence::key(&msg) {
@@ -200,6 +221,7 @@ pub fn run() {
         crate::visibility::shutdown();
         let _ = tray::icon(tray, NIM_DELETE);
         save_now();
+        fence::shutdown_appbars();
         APP.with(|a| a.borrow_mut().take());
     }
 }

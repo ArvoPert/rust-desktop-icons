@@ -20,6 +20,7 @@ mod settings;
 mod shell;
 mod store;
 mod tray;
+mod trilium;
 mod undo;
 mod uninstall;
 mod update;

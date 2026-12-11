@@ -13,6 +13,14 @@ use super::{
 use serde::{Deserialize, Serialize};
 use std::path::PathBuf;
 
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+pub enum AppBarEdge {
+    Left,
+    Top,
+    Right,
+    Bottom,
+}
+
 pub(super) fn clean(s: &str) -> String {
     s.chars().filter(|c| !c.is_control()).take(64).collect()
 }
@@ -47,6 +55,19 @@ pub struct Tab {
     pub columns: Option<Vec<Column>>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub note: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none", deserialize_with = "compat::or_default")]
+    pub trilium: Option<super::note::sync::Binding>,
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub free: bool,
+    #[serde(skip_serializing_if = "Vec::is_empty", deserialize_with = "compat::known")]
+    pub slots: Vec<Slot>,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Slot {
+    pub name: String,
+    pub col: u16,
+    pub row: u16,
 }
 
 impl Tab {
@@ -75,6 +96,15 @@ pub struct Fence {
     pub h: i32,
     pub rolled: bool,
     pub locked: bool,
+    pub stay_on_top: bool,
+    #[serde(skip_serializing_if = "Option::is_none", deserialize_with = "compat::or_default")]
+    pub appbar: Option<AppBarEdge>,
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub appbar_hide_title: bool,
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub appbar_compact: bool,
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub appbar_single_click: bool,
     pub vertical: bool,
     #[serde(flatten)]
     pub look: Look,
@@ -100,6 +130,11 @@ impl Default for Fence {
             h: 240,
             rolled: false,
             locked: false,
+            stay_on_top: false,
+            appbar: None,
+            appbar_hide_title: false,
+            appbar_compact: false,
+            appbar_single_click: false,
             vertical: false,
             look: Look::default(),
             tabs: vec![],
@@ -115,6 +150,20 @@ pub const TABS: usize = 64;
 
 impl Fence {
     pub const MIN: (i32, i32) = (120, 80);
+
+    pub fn hidden_title(&self) -> bool {
+        self.appbar.is_some() && self.appbar_hide_title
+    }
+
+    pub fn compact_bar(&self) -> bool {
+        self.appbar.is_some()
+            && self.appbar_compact
+            && self.tabs.get(self.tab.min(self.tabs.len().saturating_sub(1))).is_some_and(|t| t.note.is_none())
+    }
+
+    pub fn single_click(&self) -> bool {
+        self.appbar.is_some() && self.appbar_single_click
+    }
 
     pub fn bounded([x, y, w, h]: Rect) -> Rect {
         [x.clamp(-20_000, 20_000), y.clamp(-20_000, 20_000), w.clamp(Self::MIN.0, 10_000), h.clamp(Self::MIN.1, 10_000)]
@@ -171,6 +220,32 @@ impl Fence {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn appbar_edge_survives_serialization_and_unknown_edges_are_ignored() {
+        let f = Fence { appbar: Some(AppBarEdge::Right), ..Fence::default() };
+        let restored: Fence = serde_json::from_str(&serde_json::to_string(&f).unwrap()).unwrap();
+        assert_eq!(restored.appbar, Some(AppBarEdge::Right));
+        let old: Fence = serde_json::from_str(r#"{"appbar":"Unknown"}"#).unwrap();
+        assert_eq!(old.appbar, None);
+    }
+
+    #[test]
+    fn appbar_options_persist_and_only_apply_to_docked_fences() {
+        let mut f = Fence::new(1, "Quick", (0, 0, 300, 200), Look::default());
+        f.appbar_hide_title = true;
+        f.appbar_compact = true;
+        f.appbar_single_click = true;
+        assert!(!f.hidden_title() && !f.compact_bar() && !f.single_click());
+        f.appbar = Some(AppBarEdge::Left);
+        let mut restored: Fence = serde_json::from_str(&serde_json::to_string(&f).unwrap()).unwrap();
+        assert!(restored.hidden_title() && restored.compact_bar() && restored.single_click());
+        restored.tabs.push(Tab { id: 2, note: Some("Note".into()), ..Tab::default() });
+        restored.tab = 1;
+        assert!(!restored.compact_bar() && restored.hidden_title());
+        restored.appbar = None;
+        assert!(!restored.hidden_title() && !restored.compact_bar() && !restored.single_click());
+    }
 
     #[test]
     fn a_stale_active_tab_falls_back_to_the_last_one() {

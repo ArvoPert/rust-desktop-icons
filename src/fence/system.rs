@@ -49,9 +49,7 @@ pub(super) fn dropped(h: HWND, data: Option<&IDataObject>, pt: (i32, i32)) -> bo
         return false;
     }
     match drop::target_tab(h, pt) {
-        Some(tab) if list.iter().all(|s| tab.system.contains(s)) && tabs::at(h, pt).is_none() => {
-            arrange::move_within(h, &paths(&list), items::item_at(h, pt))
-        }
+        Some(tab) if list.iter().all(|s| tab.system.contains(s)) && tabs::at(h, pt).is_none() => arrange::move_within(h, &paths(&list), pt),
         Some(tab) => place(&list, Some(tab.id), false),
         None => {}
     }

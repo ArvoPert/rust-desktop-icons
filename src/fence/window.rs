@@ -17,9 +17,21 @@ pub(super) fn top() -> bool {
     cfg!(debug_assertions) && std::env::var_os("RDI_TOP").is_some()
 }
 
+pub(super) fn stays_on_top(h: HWND) -> bool {
+    top() || super::appbar::is_registered(h) || crate::app::with(|a| a.fence_of(h).is_some_and(|f| f.stay_on_top)).unwrap_or(false)
+}
+
 pub fn raise(h: HWND, up: bool) {
-    let owner = owner(up).map_or(0, |o| o.0 as isize);
-    let after = if up || top() { HWND_TOPMOST } else { HWND_BOTTOM };
+    let stay = stays_on_top(h);
+    let owner = if up || stay { None } else { owner(up) };
+    let owner = owner.map_or(0, |o| o.0 as isize);
+    let after = if super::appbar::fullscreen(h) {
+        HWND_BOTTOM
+    } else if up || stay {
+        HWND_TOPMOST
+    } else {
+        HWND_BOTTOM
+    };
     unsafe {
         SetWindowLongPtrW(h, GWLP_HWNDPARENT, owner);
         let _ = SetWindowPos(h, Some(after), 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);

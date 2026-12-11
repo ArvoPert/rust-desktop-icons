@@ -159,7 +159,7 @@ mod tests {
         let look = Look { alpha: 0, color: 0xFF12_3456, ..Look::default() };
         let c = Config {
             fences: vec![
-                Fence { id: 3, w: 5, look, title: "a\nb".into(), ..Fence::default() },
+                Fence { id: 3, w: 5, look, title: "a\nb".into(), stay_on_top: true, ..Fence::default() },
                 Fence { id: 3, ..Fence::default() },
                 Fence { id: 0, ..Fence::default() },
             ],
@@ -168,6 +168,7 @@ mod tests {
         let c: Config = serde_json::from_str::<Config>(&serde_json::to_string(&c).unwrap()).unwrap().sanitized();
         assert_eq!(c.fences.len(), 1);
         let f = &c.fences[0];
+        assert!(f.stay_on_top);
         assert_eq!((f.w, f.look.alpha, f.look.color, f.active().title.as_str()), (Fence::MIN.0, crate::domain::Look::MIN, 0x12_3456, "ab"));
         assert_eq!((f.active().id, f.title.as_str()), (3, ""));
         assert_eq!(c.next_id(), 4);
@@ -180,6 +181,7 @@ mod tests {
             .unwrap()
             .sanitized();
         let f = &c.fences[0];
+        assert_eq!(f.appbar, None);
         assert!(c.auto_update && c.autostart && c.auto_sort && f.look.auto_height && f.look.labels && !c.keep_on_desktop);
         assert!(!c.dblclick_hide && c.peek_key == Some(Hotkey::PEEK));
         let set: Config = serde_json::from_str(r#"{"peek_key":null,"dblclick_hide":true}"#).unwrap();

@@ -1,6 +1,6 @@
 use std::sync::Mutex;
 
-pub const DEFAULT: &str = "Comic Sans MS";
+pub const DEFAULT: &str = "Arial";
 pub const DEFAULT_PT: u8 = 12;
 pub const FALLBACK: &str = "Segoe UI";
 pub const RECOMMENDED: [&str; 9] =
@@ -75,7 +75,7 @@ mod tests {
         let installed: Vec<String> =
             ["Zapf", "@Vertical", "georgia", "Arial", "Georgia", "Bahnschrift", "Bad{name}"].map(String::from).into();
         let (top, all) = menu(&installed);
-        assert_eq!(top, vec!["Bahnschrift", "Georgia"]);
+        assert_eq!(top, vec!["Arial", "Bahnschrift", "Georgia"]);
         assert_eq!(all, vec!["Arial", "Badname", "Bahnschrift", "georgia", "Zapf"]);
         assert_eq!(seek(&all, "ba", 0), Some(1));
         assert_eq!(seek(&all, "BA", 2), Some(2));

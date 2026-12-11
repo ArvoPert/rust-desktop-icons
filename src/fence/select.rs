@@ -51,7 +51,24 @@ fn drag(h: HWND, paths: &[PathBuf], at: (i32, i32)) {
     }
 }
 
-pub(super) fn down(h: HWND, p: (i32, i32), ctrl: bool) {
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+enum Gesture {
+    Drag,
+    Select,
+    Open,
+}
+
+fn gesture(enabled: bool, shift: bool, dragged: bool, same_item: bool) -> Gesture {
+    if dragged {
+        Gesture::Drag
+    } else if enabled && !shift && same_item {
+        Gesture::Open
+    } else {
+        Gesture::Select
+    }
+}
+
+pub(super) fn down(h: HWND, p: (i32, i32), ctrl: bool, shift: bool) {
     let Some(path) = items::item_at(h, p) else {
         let c = content(h, p);
         with(|a| {
@@ -72,10 +89,17 @@ pub(super) fn down(h: HWND, p: (i32, i32), ctrl: bool) {
     let paths = focus(h, &path);
     let mut pt = POINT { x: p.0, y: p.1 };
     let _ = unsafe { ClientToScreen(h, &mut pt) };
-    if unsafe { DragDetect(h, pt) }.as_bool() {
+    let dragged = unsafe { DragDetect(h, pt) }.as_bool();
+    let enabled = super::read(h, |f| f.single_click()) == Some(true);
+    let same_item = enabled && !shift && !dragged && items::item_at(h, super::to_client(h, cursor_pos())).as_ref() == Some(&path);
+    let action = gesture(enabled, shift, dragged, same_item);
+    if action == Gesture::Drag {
         drag(h, &paths, p);
     } else {
-        replace(h, HashSet::from([path]));
+        replace(h, HashSet::from([path.clone()]));
+        if action == Gesture::Open {
+            super::browse::open(h, &path, false);
+        }
     }
 }
 
@@ -86,12 +110,15 @@ pub(super) fn track(h: HWND, p: (i32, i32)) -> bool {
     let c = content(h, p);
     let w = layout::geo_now(h).grid_w();
     let shape = super::shape(h, w);
+    let icon = super::metrics(h).1;
     let done = with(|a| {
         let flow = layout::flow(a, h, w, shape)?;
         let v = a.view(h)?;
         let (start, _) = v.band?;
         v.band = Some((start, c));
-        let hit: HashSet<PathBuf> = flow.in_rect((start.0, start.1, c.0, c.1)).into_iter().map(|i| v.items[i].path.clone()).collect();
+        let rect = (start.0, start.1, c.0, c.1);
+        let indices = if shape.compact { flow.in_rect_sized(rect, (icon, icon)) } else { flow.in_rect(rect) };
+        let hit: HashSet<PathBuf> = indices.into_iter().map(|i| v.items[i].path.clone()).collect();
         v.selected = hit;
         Some(())
     });
@@ -106,5 +133,19 @@ pub(super) fn up(h: HWND) {
     if with(|a| a.view(h).and_then(|v| v.band.take())).flatten().is_some() {
         let _ = unsafe { ReleaseCapture() };
         render(h);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn single_click_preserves_dragging_and_modified_selection() {
+        assert_eq!(gesture(true, false, false, true), Gesture::Open);
+        assert_eq!(gesture(false, false, false, true), Gesture::Select);
+        assert_eq!(gesture(true, true, false, true), Gesture::Select);
+        assert_eq!(gesture(true, false, false, false), Gesture::Select);
+        assert_eq!(gesture(true, false, true, true), Gesture::Drag);
     }
 }

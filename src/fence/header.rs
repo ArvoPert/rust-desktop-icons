@@ -46,6 +46,10 @@ pub(super) fn title_align(f: &Fence, hint: Option<&str>) -> DRAW_TEXT_FORMAT {
     }
 }
 
+pub(super) fn title_pad(len: i32, pad: i32, upright: bool) -> i32 {
+    if upright { pad.min(len.max(0) / 8) } else { pad }
+}
+
 fn text(frame: &Frame, font: HFONT, (f, hint): (&Fence, Option<&str>), t: i32, (pad, loupe): (i32, Option<bool>), upright: bool) {
     let (w, n, room) = (frame.w, f.tabs.len(), room(frame.w, t, f, loupe));
     let skip = |title: &str| upright && vertical::has_ideographic(title);
@@ -55,7 +59,8 @@ fn text(frame: &Frame, font: HFONT, (f, hint): (&Fence, Option<&str>), t: i32, (
         if skip(title) {
             return;
         }
-        return frame.text(font, title, RECT { left: t / 2, top: 0, right: room(w, w - t / 2), bottom: t }, flags | title_align(f, hint));
+        let margin = title_pad(w, t / 2, upright);
+        return frame.text(font, title, RECT { left: margin, top: 0, right: room(w, w - margin), bottom: t }, flags | title_align(f, hint));
     }
     let flags = flags | DT_CENTER;
     for (i, tab) in f.tabs.iter().enumerate() {
@@ -63,6 +68,7 @@ fn text(frame: &Frame, font: HFONT, (f, hint): (&Fence, Option<&str>), t: i32, (
             continue;
         }
         let (x0, x1) = segment(w, n, i);
+        let pad = title_pad(x1 - x0, pad, upright);
         frame.text(font, &tab.title, RECT { left: x0 + pad, top: 0, right: room(x1, x1 - pad), bottom: t }, flags);
     }
 }
@@ -126,7 +132,8 @@ fn upright(
     s: &impl Fn(i32) -> i32,
 ) -> Option<Frame> {
     let glass = f.look.glass;
-    let gaps = if glass { (s(10), s(16)) } else { (s(8), t / 2) };
+    let (pad, margin) = if glass { (s(10), s(16)) } else { (s(8), t / 2) };
+    let gaps = (title_pad(len / f.tabs.len().max(1) as i32, pad, true), title_pad(len, margin, true));
     let columns = columns(len, (f, hint), gaps, room(len, t, f, loupe));
     if columns.is_empty() {
         return None;
@@ -197,3 +204,7 @@ pub(super) fn paint(
     let c = main.canvas();
     put(c.px, c.w, col.as_mut().map_or(&turned[..], |col| &*col.canvas.px()), t, (x0, y0));
 }
+
+#[cfg(test)]
+#[path = "header_tests.rs"]
+mod tests;

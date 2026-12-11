@@ -2,18 +2,18 @@ use super::*;
 
 #[test]
 fn a_list_is_one_full_width_column() {
-    let f = Flow { w: 300, cell: 40, cw: 300, n: 4, align: Align::Center };
+    let f = Flow { w: 300, cell: 40, cw: 300, n: 4, align: Align::Center, slots: None };
     assert_eq!((f.origin(0), f.origin(3)), ((0, 0), (0, 120)));
     assert_eq!((f.index_at((290, 45)), f.index_at((5, 119)), f.index_at((5, 160))), (Some(1), Some(2), None));
     assert_eq!(f.in_rect((250, 30, 260, 50)), vec![0, 1]);
     assert_eq!((extent(4, 40, 40, 40), last_row(4, 40, 40)), (160, 3..4));
-    let squeezed = Flow { w: 0, cell: 40, cw: 0, n: 3, align: Align::Left };
+    let squeezed = Flow { w: 0, cell: 40, cw: 0, n: 3, align: Align::Left, slots: None };
     assert_eq!((squeezed.origin(2), squeezed.index_at((0, 45)), cols(0, 0)), ((0, 80), Some(1), 1));
 }
 
 #[test]
 fn grid_layout() {
-    let flow = |n, align| Flow { w: 250, cell: 80, cw: 80, n, align };
+    let flow = |n, align| Flow { w: 250, cell: 80, cw: 80, n, align, slots: None };
     assert_eq!(cols(250, 80), 3);
     assert_eq!((flow(5, Align::Center).origin(1), flow(5, Align::Center).origin(4)), ((85, 0), (125, 80)));
     assert_eq!(
@@ -72,12 +72,12 @@ fn keyboard_steps() {
         (Some(0), Some(6), Some(6), Some(3))
     );
     assert_eq!((step(7, 3, Some(4), Move::Left, (true, false)), step(7, 3, Some(4), Move::Up, (false, true))), (Some(5), Some(6)));
-    assert_eq!((step(0, 3, None, Move::Down, (false, false)), row_span(4, 3, 80)), (None, (80, 160)));
+    assert_eq!(step(0, 3, None, Move::Down, (false, false)), None);
 }
 
 #[test]
 fn band_selection() {
-    let flow = |n| Flow { w: 250, cell: 80, cw: 80, n, align: Align::Center };
+    let flow = |n| Flow { w: 250, cell: 80, cw: 80, n, align: Align::Center, slots: None };
     assert_eq!(flow(5).in_rect((90, 5, 100, 90)), vec![1, 3]);
     assert_eq!(flow(5).in_rect((100, 90, 90, 5)), vec![1, 3]);
     assert_eq!(flow(5).in_rect((0, 0, 4, 4)), Vec::<usize>::new());
@@ -109,14 +109,34 @@ fn every_arrow_moves_one_cell_on_any_bar_side() {
     assert_eq!((go(4, Move::Page(1), (false, true)), go(4, Move::Page(1), plain)), (Some(1), Some(7)));
     assert_eq!((go(4, Move::Right, (false, true)), go(4, Move::Up, (true, false))), (Some(5), Some(1)));
     assert_eq!((step(5, 2, Some(2), Move::Down, plain), step(5, 2, Some(1), Move::Down, plain)), (Some(4), Some(3)));
-    assert_eq!((row_span(5, 3, 80), row_span(2, 3, 80)), ((80, 160), (0, 80)));
 }
 
 #[test]
 fn hits_and_bands_stop_at_cell_edges() {
-    let flow = |n| Flow { w: 250, cell: 80, cw: 80, n, align: Align::Left };
+    let flow = |n| Flow { w: 250, cell: 80, cw: 80, n, align: Align::Left, slots: None };
     assert_eq!((flow(5).index_at((170, 90)), flow(5).index_at((90, 90))), (None, Some(4)));
     assert_eq!((flow(3).in_rect((0, 0, 80, 80)), flow(5).in_rect((0, 0, 250, 80))), (vec![0], vec![0, 1, 2]));
     assert!(flow(5).in_rect((160, 160, 300, 300)).is_empty() && flow(5).in_rect((0, 160, 250, 300)).is_empty());
     assert_eq!(step(8, 3, Some(3), Move::Down, (false, false)), Some(6));
+}
+
+#[test]
+fn free_grid_keeps_gaps_and_fills_unplaced_items() {
+    let cells = place(3, &[Some((1, 0)), None, Some((2, 1)), Some((1, 0)), Some((5, 0)), None]);
+    assert_eq!(cells, vec![(1, 0), (0, 0), (2, 1), (2, 0), (0, 1), (1, 1)]);
+    let f = Flow { w: 250, cell: 80, cw: 80, n: 3, align: Align::Center, slots: Some(vec![(1, 0), (0, 2), (2, 2)].into()) };
+    assert_eq!((f.origin(0), f.origin(1)), ((80, 0), (0, 160)));
+    assert_eq!((f.index_at((90, 10)), f.index_at((10, 10)), f.index_at((170, 170))), (Some(0), None, Some(2)));
+    assert_eq!(f.in_rect((0, 100, 250, 250)), vec![1, 2]);
+    assert_eq!((f.span_n(), f.last_row(), f.used_cols()), (7, vec![1, 2], 3));
+    assert_eq!(extent(f.span_n(), 240, 80, 80), 240);
+}
+
+#[test]
+fn dropping_on_a_free_cell_moves_or_swaps() {
+    let pos = [(0, 0), (1, 0), (2, 0)];
+    assert_eq!(drop_at(&pos, &[2], (1, 3), 3), vec![(0, 0), (1, 0), (1, 3)]);
+    assert_eq!(drop_at(&pos, &[2], (0, 0), 3), vec![(2, 0), (1, 0), (0, 0)]);
+    assert_eq!(drop_at(&pos, &[0, 1], (2, 1), 3), vec![(2, 1), (0, 2), (2, 0)]);
+    assert_eq!(drop_at(&pos, &[1, 2], (0, 0), 3), vec![(1, 0), (0, 0), (2, 0)]);
 }

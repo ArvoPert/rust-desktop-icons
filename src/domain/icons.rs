@@ -1,6 +1,6 @@
 use serde::{Deserialize, Serialize};
 
-pub const SIZES: [i32; 8] = [24, 32, 40, 48, 64, 80, 96, 128];
+pub const SIZES: [i32; 12] = [12, 14, 16, 20, 24, 32, 40, 48, 64, 80, 96, 128];
 pub const DEFAULT: i32 = 48;
 
 pub fn nearest(px: i32) -> i32 {
@@ -8,7 +8,7 @@ pub fn nearest(px: i32) -> i32 {
 }
 
 pub fn step(px: i32, up: bool) -> i32 {
-    let i = SIZES.iter().position(|&s| s == nearest(px)).unwrap_or(3);
+    let i = SIZES.iter().position(|&s| s == nearest(px)).unwrap_or(5);
     SIZES[if up { (i + 1).min(SIZES.len() - 1) } else { i.saturating_sub(1) }]
 }
 
@@ -73,11 +73,18 @@ mod tests {
     #[test]
     fn icon_sizes() {
         assert_eq!(nearest(50), 48);
-        assert_eq!(nearest(0), 24);
+        assert_eq!(nearest(0), 12);
+        assert_eq!(nearest(14), 14);
         assert_eq!(step(48, true), 64);
         assert_eq!(step(48, false), 40);
         assert_eq!(step(128, true), 128);
-        assert_eq!(step(24, false), 24);
+        assert_eq!(step(24, false), 20);
+        assert_eq!(step(20, false), 16);
+        assert_eq!(step(16, false), 14);
+        assert_eq!(step(14, false), 12);
+        assert_eq!(step(12, false), 12);
+        assert_eq!(step(12, true), 14);
+        assert_eq!(step(14, true), 16);
         assert_eq!((cell(DEFAULT, Some(LabelSize::Normal), Spacing::Normal), cell(DEFAULT, None, Spacing::Normal)), (104, 72));
         assert_eq!(
             (cell(DEFAULT, Some(LabelSize::Large), Spacing::Wide), cell(DEFAULT, Some(LabelSize::Small), Spacing::Compact)),

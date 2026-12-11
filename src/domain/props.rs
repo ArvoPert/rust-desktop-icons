@@ -122,7 +122,7 @@ proptest! {
 
     #[test]
     fn grid_positions_and_hits_agree(w in 1..2500i32, cell in 1..300i32, n in 0..200usize, a in align()) {
-        let f = Flow { w, cell, cw: cell, n, align: a };
+        let f = Flow { w, cell, cw: cell, n, align: a, slots: None };
         let cols = grid::cols(w, cell);
         for i in 0..n {
             let (x, y) = f.origin(i);
@@ -145,7 +145,7 @@ proptest! {
 
     #[test]
     fn bar_side_mapping_round_trips(s in side(), w in 50..3000i32, h in 50..3000i32, bar in 0..60i32, gap in 0..30i32, head in 0..40i32, x in -500..3000i32, y in -500..3000i32) {
-        let g = Geo { side: s, size: (w, h), bar, gap, head, over: false };
+        let g = Geo { side: s, size: (w, h), bar, gap, head, over: false, inset: (0, 0) };
         prop_assert_eq!(g.to_content(g.to_window((x, y))), (x, y));
         prop_assert_eq!(g.to_window(g.to_content((x, y))), (x, y));
         let (b, body) = (g.bar_rect(), g.body());

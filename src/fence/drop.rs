@@ -27,7 +27,7 @@ pub(super) fn files(h: HWND, paths: Vec<PathBuf>, pt: (i32, i32)) {
         if super::browse::current(h).is_some() {
             return;
         }
-        return arrange::move_within(h, &paths, items::item_at(h, pt));
+        return arrange::move_within(h, &paths, pt);
     }
     let Some(fence) = fence_of(h).map(|f| f.id) else { return };
     put(h, fence, &tab, paths, false);

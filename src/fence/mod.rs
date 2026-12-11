@@ -1,4 +1,5 @@
 mod actions;
+mod appbar;
 mod fonts;
 use fonts::{bar_font, label_font, title_font};
 mod anim;
@@ -60,12 +61,13 @@ pub use note::{open_new as edit_note, save_all as save_notes};
 pub fn writing(h: HWND) -> bool {
     note::editing(h)
 }
+pub use appbar::{initialize as init_appbar, shutdown as shutdown_appbars};
 pub use owner::{ADOPT, adopt, bind as bind_owner};
 pub use paint::render;
 pub use tabs::bind;
 pub use wallpaper::changed as wallpaper_changed;
-use window::top;
 pub use window::{create, footprints, raise};
+use window::{stays_on_top, top};
 
 pub const CLASS: PCWSTR = w!("RustDesktopIcons.Fence");
 pub const WM_CHANGED: u32 = WM_APP + 10;
@@ -158,19 +160,49 @@ pub unsafe extern "system" fn proc(h: HWND, m: u32, wp: WPARAM, lp: LPARAM) -> L
             browse::left(h, HWND(wp.0 as _));
         }
         WM_KEYDOWN if crate::undo::step(|| keys::handle(h, wp.0 as u16)) => {}
-        WM_SIZE if !layout::sizing(h) => render(h),
-        WM_WINDOWPOSCHANGING if !top() && !crate::visibility::peeking() => keep_bottom(lp),
+        WM_SIZE => {
+            appbar::schedule(h);
+            if !layout::sizing(h) {
+                render(h);
+            }
+        }
+        WM_WINDOWPOSCHANGING if !top() && !stays_on_top(h) && !crate::visibility::peeking() => keep_bottom(lp),
         WM_GETMINMAXINFO => {
             let i = unsafe { &mut *(lp.0 as *mut MINMAXINFO) };
             let (len, bar) = (scale(h, Fence::MIN.0), layout::bar(h));
-            i.ptMinTrackSize = if read(h, |f| f.vertical) == Some(true) { POINT { x: bar, y: len } } else { POINT { x: len, y: bar } };
+            i.ptMinTrackSize = if let Some(f) = fence_of(h).filter(|f| f.compact_bar()) {
+                let icon = scale(h, f.look.icon);
+                let title = if f.hidden_title() { 0 } else { bar };
+                POINT { x: icon, y: icon + title }
+            } else if let Some(f) = fence_of(h).filter(|f| f.vertical) {
+                POINT { x: bar, y: if f.auto_height() && f.active().note.is_none() { 1 } else { len } }
+            } else {
+                POINT { x: len, y: bar }
+            };
         }
-        WM_ENTERSIZEMOVE => snap::begin(h),
+        WM_ENTERSIZEMOVE => {
+            appbar::begin_drag(h);
+            snap::begin(h);
+        }
         WM_EXITSIZEMOVE => crate::undo::step(|| {
+            appbar::end_drag(h);
             snap::end(h);
             layout::persist(h);
+            appbar::schedule(h);
             wallpaper::moved(h);
         }),
+        WM_SHOWWINDOW => {
+            appbar::schedule(h);
+            return unsafe { DefWindowProcW(h, m, wp, lp) };
+        }
+        WM_ACTIVATE => {
+            appbar::activate(h);
+            return unsafe { DefWindowProcW(h, m, wp, lp) };
+        }
+        WM_WINDOWPOSCHANGED => {
+            appbar::moved(h);
+            return unsafe { DefWindowProcW(h, m, wp, lp) };
+        }
         WM_DPICHANGED => crate::layered::popup::follow_dpi(h, lp),
         WM_MOVING => {
             if read(h, |f| f.locked) == Some(true) {
@@ -197,10 +229,14 @@ pub unsafe extern "system" fn proc(h: HWND, m: u32, wp: WPARAM, lp: LPARAM) -> L
         WM_NCRBUTTONUP if wp.0 as u32 == HTCAPTION => peek::keep_open(h, || crate::undo::step(|| menu::context(h))),
         WM_LBUTTONDBLCLK if crate::undo::step(|| columns::down(h, xy(lp))) => {}
         WM_LBUTTONDBLCLK if note::double(h, xy(lp)) => {}
+        WM_LBUTTONDBLCLK
+            if wp.0 & (MK_CONTROL | MK_SHIFT) == 0
+                && read(h, |f| f.single_click()) == Some(true)
+                && items::item_at(h, xy(lp)).is_some() => {}
         WM_LBUTTONDBLCLK => items::item_at(h, xy(lp)).iter().for_each(|p| browse::open(h, p, wp.0 & MK_CONTROL != 0)),
         WM_LBUTTONDOWN => crate::undo::step(|| {
             if !note::down(h, xy(lp), wp.0 & MK_SHIFT != 0) && !columns::down(h, xy(lp)) {
-                select::down(h, xy(lp), wp.0 & MK_CONTROL != 0);
+                select::down(h, xy(lp), wp.0 & MK_CONTROL != 0, wp.0 & MK_SHIFT != 0);
             }
         }),
         WM_LBUTTONUP | WM_CAPTURECHANGED if note::up(h) => {}
@@ -235,6 +271,7 @@ pub unsafe extern "system" fn proc(h: HWND, m: u32, wp: WPARAM, lp: LPARAM) -> L
         WM_CLOSE => {}
         WM_SYSCOMMAND if wp.0 & 0xFFF0 == SC_CLOSE as usize => {}
         WM_DESTROY => {
+            appbar::remove(h);
             pacer::leave(h);
             target::revoke(h);
             loader::discard(h);
@@ -245,6 +282,8 @@ pub unsafe extern "system" fn proc(h: HWND, m: u32, wp: WPARAM, lp: LPARAM) -> L
             unsafe { SetTimer(Some(h), RELOAD, 150, None) };
         }
         loader::WM_LOADED => loader::receive(h, lp),
+        appbar::WM_SYNC => appbar::sync(h),
+        appbar::WM_CALLBACK => appbar::notify(h, wp, lp),
         WM_TIMER if wp.0 == RELOAD => {
             let _ = unsafe { KillTimer(Some(h), RELOAD) };
             items::refresh(h);

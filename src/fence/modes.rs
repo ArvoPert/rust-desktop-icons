@@ -14,12 +14,23 @@ use windows::Win32::{Foundation::HWND, Graphics::Gdi::DT_SINGLELINE};
 pub(super) const HEAD: i32 = 26;
 const TILE: i32 = 260;
 
+pub(super) fn compact_gap(icon: i32) -> i32 {
+    (icon + 1) / 3
+}
+
 pub(super) fn mode(h: HWND) -> Mode {
-    read(h, |f| f.mode()).unwrap_or_default()
+    read(h, |f| if f.compact_bar() { Mode::Icons } else { f.mode() }).unwrap_or_default()
 }
 
 pub(super) fn metrics(h: HWND) -> (i32, i32) {
-    let Some((look, mode)) = read(h, |f| (f.look.clone(), f.mode())) else { return (scale(h, 80), scale(h, 32)) };
+    let Some((look, mode, compact, edge)) = read(h, |f| (f.look.clone(), f.mode(), f.compact_bar(), f.appbar)) else {
+        return (scale(h, 80), scale(h, 32));
+    };
+    if compact {
+        let icon = scale(h, look.icon);
+        let vertical = matches!(edge, Some(crate::domain::AppBarEdge::Left | crate::domain::AppBarEdge::Right));
+        return (icon + if vertical { compact_gap(icon) } else { 0 }, icon);
+    }
     metrics_of(h, &look, mode)
 }
 
@@ -62,13 +73,16 @@ fn line(font: windows::Win32::Graphics::Gdi::HFONT) -> i32 {
 }
 
 pub(super) fn shape(h: HWND, gw: i32) -> Cell {
-    let (cell, mode) = (metrics(h).0, mode(h));
+    let ((cell, icon), mode) = (metrics(h), mode(h));
+    let compact = read(h, |f| f.compact_bar()) == Some(true);
     let line = with(|a| line(label_font(a, h))).unwrap_or(0);
     let w = match mode {
+        Mode::Icons if compact && cell == icon => icon + compact_gap(icon),
+        Mode::Icons if compact => icon,
         Mode::Icons => cell,
         Mode::Tiles => scale(h, TILE).min(gw),
         _ => gw,
     };
     let name_w = if mode == Mode::Details { spans(h, gw)[0].2 } else { w };
-    Cell { w, h: cell, mode, name_w, line }
+    Cell { w, h: cell, mode, name_w, line, compact }
 }

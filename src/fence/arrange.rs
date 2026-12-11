@@ -1,7 +1,7 @@
 use super::{read, reload, update, view};
 use crate::{
     app::{App, change},
-    domain::{Kind, Sort, Tab, columns::Mode, order},
+    domain::{Kind, Slot, Sort, Tab, columns::Mode, grid, order},
     i18n::{self, T},
     layered::glyph as g,
     store,
@@ -13,6 +13,7 @@ use windows::Win32::{Foundation::HWND, UI::WindowsAndMessaging::HMENU};
 const SORT: usize = 70;
 const RULE: usize = 80;
 const MODE: usize = 250;
+const FREE: usize = 290;
 
 pub(super) fn submenus(a: &mut App, m: HMENU, (t, list): (&Tab, bool)) {
     let modes = menu();
@@ -23,6 +24,10 @@ pub(super) fn submenus(a: &mut App, m: HMENU, (t, list): (&Tab, bool)) {
     let sorts = menu();
     for (k, s) in Sort::ALL.iter().enumerate() {
         item(sorts, SORT + k, a.t(i18n::sort(*s)), t.sort == *s);
+    }
+    if t.mode(list) == Mode::Icons {
+        separator(sorts);
+        item(sorts, FREE, "Free placement (drag to any cell)", t.free);
     }
     a.sub(m, T::SortBy, sorts, g::SORT);
     if t.portal.is_none() {
@@ -56,6 +61,7 @@ pub(super) fn handle(h: HWND, id: usize) -> bool {
             reload(h);
         }
         k if (SORT..SORT + Sort::ALL.len()).contains(&k) => set_order(h, Sort::ALL[k - SORT], names(h)),
+        FREE => toggle_free(h),
         k if (RULE..RULE + Kind::ALL.len()).contains(&k) => {
             let kind = Kind::ALL[k - RULE];
             if let Some((fence, tab)) = read(h, |f| (f.id, f.active().id)) {
@@ -67,9 +73,41 @@ pub(super) fn handle(h: HWND, id: usize) -> bool {
     true
 }
 
-pub(super) fn move_within(h: HWND, moved: &[PathBuf], before: Option<PathBuf>) {
+pub(super) fn move_within(h: HWND, moved: &[PathBuf], pt: (i32, i32)) {
+    if let Some((target, pos, cols)) = super::items::free_cell_at(h, pt) {
+        return place_free(h, moved, target, (pos, cols));
+    }
+    let before = super::items::item_at(h, pt);
     let Some(all) = names(h) else { return };
     let moved: Vec<String> = moved.iter().map(|p| store::name(p)).collect();
     let before = before.as_deref().map(store::name);
     set_order(h, Sort::Custom, Some(order::reorder(&all, &moved, before.as_deref())));
+}
+
+fn place_free(h: HWND, moved: &[PathBuf], target: (i32, i32), (pos, cols): (Vec<(i32, i32)>, i32)) {
+    let Some(shown) = view(h, |v| v.items.iter().map(|i| i.path.clone()).collect::<Vec<_>>()) else { return };
+    if shown.len() != pos.len() {
+        return;
+    }
+    let names: Vec<String> = shown.iter().map(|p| store::name(p)).collect();
+    let picked: Vec<usize> =
+        moved.iter().map(|m| store::name(m)).filter_map(|m| names.iter().position(|n| n.eq_ignore_ascii_case(&m))).collect();
+    let cells = grid::drop_at(&pos, &picked, target, cols);
+    update(h, |f| {
+        let t = f.active_mut();
+        t.slots.retain(|s| !names.iter().any(|n| n.eq_ignore_ascii_case(&s.name)));
+        t.slots.extend(names.iter().zip(&cells).map(|(n, &(c, r))| Slot {
+            name: n.clone(),
+            col: c.clamp(0, u16::MAX as i32) as u16,
+            row: r.clamp(0, u16::MAX as i32) as u16,
+        }));
+    });
+    super::layout::apply(h);
+    super::render(h);
+}
+
+pub(super) fn toggle_free(h: HWND) {
+    update(h, |f| f.active_mut().free ^= true);
+    super::layout::apply(h);
+    super::render(h);
 }

@@ -101,6 +101,9 @@ fn grid(h: HWND, r: snap::Rect, sides: [bool; 4], a: snap::Rect) -> (Option<i32>
 }
 
 pub(super) fn sizing(h: HWND, wp: WPARAM, lp: LPARAM) {
+    if read(h, |f| f.compact_bar()) == Some(true) {
+        return guides::hide();
+    }
     if free() {
         return guides::hide();
     }

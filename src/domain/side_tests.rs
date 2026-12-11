@@ -1,7 +1,7 @@
 use super::*;
 
 fn geo(side: Side) -> Geo {
-    Geo { side, size: (300, 200), bar: 30, gap: 4, head: 0, over: false }
+    Geo { side, size: (300, 200), bar: 30, gap: 4, head: 0, over: false, inset: (0, 0) }
 }
 
 #[test]
@@ -40,6 +40,16 @@ fn content_round_trips_and_hugs_the_bar() {
     assert_eq!(geo(Side::Right).cell((0, 0), (50, 50)), (216, 0));
     assert_eq!(geo(Side::Left).cell((50, 50), (50, 50)), (84, 50));
     assert_eq!(geo(Side::Top).rect((0, 0, 10, 10)), (0, 34, 10, 44));
+}
+
+#[test]
+fn content_inset_tracks_each_orientation() {
+    for side in [Side::Top, Side::Bottom, Side::Left, Side::Right] {
+        let g = Geo { inset: (7, 9), ..geo(side) };
+        assert_eq!(g.to_content(g.to_window((17, 42))), (17, 42));
+        assert_eq!(g.grid_w(), geo(side).grid_w() - 7);
+        assert_eq!(g.view_h(), geo(side).view_h() - 9);
+    }
 }
 
 #[test]

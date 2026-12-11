@@ -1,4 +1,4 @@
-use super::header::{room, segment, strip, title_align as align};
+use super::header::{room, segment, strip, title_align as align, title_pad};
 use crate::{
     domain::{Fence, color, vertical},
     layered::Frame,
@@ -25,12 +25,16 @@ pub(super) fn text(
     let (len, t) = (bar.w, bar.h);
     let room = room(len, t, f, loupe);
     let segs = tabs(f, len);
-    let whole = (s(16), room(len, len - s(16)));
+    let margin = title_pad(len, s(16), upright);
+    let whole = (margin, room(len, len - margin));
     let lines: Vec<(HFONT, &str, (i32, i32), DRAW_TEXT_FORMAT)> = match hint {
         Some(h) => vec![(font, h, whole, align(f, hint))],
         None if segs.is_empty() => vec![(font, &f.tabs[0].title, whole, align(f, None))],
         None => (f.tabs.iter().zip(segs))
-            .map(|(tab, (x0, x1))| (font, tab.title.as_str(), (x0 + s(10), room(x1, x1 - s(10))), DT_CENTER))
+            .map(|(tab, (x0, x1))| {
+                let pad = title_pad(x1 - x0, s(10), upright);
+                (font, tab.title.as_str(), (x0 + pad, room(x1, x1 - pad)), DT_CENTER)
+            })
             .collect(),
     };
     for (font, title, (l, r), a) in lines.into_iter().filter(|l| !(upright && vertical::has_ideographic(l.1))) {

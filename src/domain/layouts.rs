@@ -68,7 +68,11 @@ impl Config {
         let mut fresh = || ids.take();
         let others: Vec<Rect> = self.fences.iter().map(|f| [f.x, f.y, f.w, f.h]).collect();
         let (x, y) = beside(&src, area, gap, &others);
-        let tabs = src.tabs.iter().map(|t| super::Tab { id: fresh(), order: vec![], pins: vec![], system: vec![], ..t.clone() }).collect();
+        let tabs = src
+            .tabs
+            .iter()
+            .map(|t| super::Tab { id: fresh(), order: vec![], pins: vec![], system: vec![], trilium: None, ..t.clone() })
+            .collect();
         let copy = Fence { id: fresh(), x, y, tabs, tab: 0, group: None, ..src };
         self.fences.push(copy.clone());
         Some(copy)
@@ -137,6 +141,7 @@ mod tests {
         a.tabs[0].kinds = vec![Kind::Images];
         a.tabs[0].order = vec!["x.txt".into()];
         a.tabs[0].system = vec![Sys::RecycleBin];
+        a.tabs[0].trilium = Some(super::super::note::sync::Binding { note_id: "abc".into(), ..Default::default() });
         a.tabs.push(Tab { id: 2, title: "Web".into(), portal: Some("/w".into()), ..Tab::default() });
         a.group = Some(4);
         let mut c = Config { fences: vec![a], ..Config::default() };
@@ -144,6 +149,7 @@ mod tests {
         assert_eq!((d.id, d.x, d.y, d.w, d.h, d.look.color, d.group), (5, 410, 100, 300, 200, 0x123, None));
         assert_eq!(d.tabs.iter().map(|t| (t.id, t.title.as_str())).collect::<Vec<_>>(), vec![(3, "Docs"), (4, "Web")]);
         assert!(d.tabs[0].order.is_empty() && d.tabs[0].system.is_empty() && d.tabs[0].kinds == vec![Kind::Images]);
+        assert!(d.tabs[0].trilium.is_none());
         assert_eq!((d.tabs[1].portal.as_deref(), c.fences.len(), c.next_id()), (Some(std::path::Path::new("/w")), 2, 6));
         assert_eq!(c.duplicate(9, [0, 0, 1000, 800], 10), None);
         let f = Fence { x: 700, y: 600, w: 300, h: 200, ..Fence::default() };

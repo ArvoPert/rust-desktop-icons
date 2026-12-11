@@ -30,7 +30,9 @@ pub(super) fn key(h: HWND, k: VIRTUAL_KEY, shift: bool) -> bool {
         _ => return false,
     };
     let flip = (g.side == Side::Right, g.side == Side::Bottom);
+    let shape = super::shape(h, gw);
     with(|a| {
+        let flow = layout::flow(a, h, gw, shape)?;
         let v = a.view(h)?;
         let (n, cols) = (v.items.len(), grid::cols(span, cell));
         let picked = |i: &usize| v.selected.contains(&v.items[*i].path);
@@ -41,7 +43,8 @@ pub(super) fn key(h: HWND, k: VIRTUAL_KEY, shift: bool) -> bool {
         }
         v.selected.insert(v.items[to].path.clone());
         v.cursor = Some(to);
-        let (top, bottom) = grid::row_span(to, cols, cell);
+        let top = flow.origin(to).1;
+        let bottom = top + cell;
         v.scroll = if top < v.scroll {
             top
         } else if bottom > v.scroll + view_h {

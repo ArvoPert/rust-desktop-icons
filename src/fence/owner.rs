@@ -30,7 +30,8 @@ pub fn adopt() {
     if super::window::top() || crate::visibility::peeking() {
         return;
     }
-    let stray = items::windows().into_iter().filter(|h| unsafe { GetWindow(*h, GW_OWNER) }.ok() != Some(p));
+    let stray =
+        items::windows().into_iter().filter(|h| !super::window::stays_on_top(*h) && unsafe { GetWindow(*h, GW_OWNER) }.ok() != Some(p));
     stray.for_each(|h| raise(h, false));
 }
 

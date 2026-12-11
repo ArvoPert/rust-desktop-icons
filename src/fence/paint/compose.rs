@@ -58,7 +58,7 @@ pub(super) fn compose(h: HWND, f: &domain::Fence, ((w, ht), opened): Sizes, open
         let max = match &note {
             _ if rolled => 0,
             Some(b) => domain::note::max_scroll(b.layout.height + 2 * s(note::PAD), view_h),
-            None => grid::max_scroll(v.items.len(), shape.span(gw), view_h, cell, tail),
+            None => grid::max_scroll(flow.span_n(), shape.span(gw), view_h, cell, tail),
         };
         v.scroll = v.scroll.clamp(0, max);
         let cells: Vec<(usize, i32, i32)> = (0..if rolled { 0 } else { v.items.len() })
@@ -68,7 +68,7 @@ pub(super) fn compose(h: HWND, f: &domain::Fence, ((w, ht), opened): Sizes, open
             .filter(|&(_, x, y)| y + shape.h > ry0 && y < ry1 && x + shape.w > rx0 && x < rx1)
             .collect();
         frame.clip(rows);
-        let named = f.look.labels || !shape.icons();
+        let named = !f.compact_bar() && (f.look.labels || !shape.icons());
         let blank = note.as_ref().is_some_and(|b| b.doc.is_empty() && !b.editing);
         let gone = (v.missing && v.items.is_empty() && !rolled).then(|| unavailable.encode_utf16().collect::<Vec<u16>>());
         let gone = gone.or_else(|| blank.then(|| hint.encode_utf16().collect()));
@@ -128,8 +128,12 @@ pub(super) fn compose(h: HWND, f: &domain::Fence, ((w, ht), opened): Sizes, open
         }
         let under = f.look.color;
         let (body, (fg, shade), ink) = (f.look.alpha, color::text_on(under), color::ink(under));
-        let bar = if g.over { g.bar > 0 } else { !(f.look.bar_hover && !f.rolled && !v.inside) };
-        let (full, rad, all) = (if bar { (0, 0, w, ht) } else { (bx0, by0, bx1, by1) }, s(f.look.corner.px()) as f32, (0, ht));
+        let bar = g.bar > 0 && (g.over || !(f.look.bar_hover && !f.rolled && !v.inside));
+        let (full, rad, all) = (
+            if bar { (0, 0, w, ht) } else { (bx0, by0, bx1, by1) },
+            if f.compact_bar() { 0. } else { s(f.look.corner.px()) as f32 },
+            (0, ht),
+        );
         let tone = |k, a: u8| premul(color::shade(f.look.color, k), a);
         let mut c = frame.canvas();
         if f.look.glass {
@@ -151,7 +155,7 @@ pub(super) fn compose(h: HWND, f: &domain::Fence, ((w, ht), opened): Sizes, open
         }
         let glass = f.look.glass.then_some(ink == 0);
         let k = marks::Ctx { shape, icon, ink, rad, glass, rows: (ry0, ry1), s: &s };
-        marks::highlights(&mut c, &cells, v, (fi, f.look.labels), &k);
+        marks::highlights(&mut c, &cells, v, (fi, named), &k);
         marks::masks(&mut c, &cells, mask, named, &k);
         marks::band(&mut c, &g, v, &k);
         if let Some(b) = &note {
@@ -194,14 +198,14 @@ pub(super) fn compose(h: HWND, f: &domain::Fence, ((w, ht), opened): Sizes, open
             header::paint(&mut frame, &g, (ft, fq, glyphs, loupe), (hf, hint.as_deref()), tabs, field.as_ref(), s);
         }
         let mut c = frame.canvas();
-        if f.look.glass {
+        if f.look.glass && !f.compact_bar() {
             let light = ink == 0;
             if light {
                 c.rrect(full, rad, flat(premul(0, 14)), all, true);
             }
             let top = (full.0 + rad as i32, full.1 + 1, full.2 - rad as i32, full.1 + 2);
             c.rrect(top, 0., flat(premul(0xFF_FFFF, if light { 150 } else { 18 })), all, false);
-        } else {
+        } else if !f.compact_bar() {
             c.rrect(full, rad, flat(premul(ink, 48)), all, true);
         }
         #[cfg(debug_assertions)]

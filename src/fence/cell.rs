@@ -19,11 +19,12 @@ pub(super) struct Cell {
     pub mode: Mode,
     pub name_w: i32,
     pub line: i32,
+    pub compact: bool,
 }
 
 impl Cell {
     pub(super) fn square(size: i32) -> Self {
-        Cell { w: size, h: size, mode: Mode::Icons, name_w: size, line: 0 }
+        Cell { w: size, h: size, mode: Mode::Icons, name_w: size, line: 0, compact: false }
     }
 
     pub(super) fn icons(self) -> bool {
@@ -31,7 +32,11 @@ impl Cell {
     }
 
     pub(super) fn span(self, w: i32) -> i32 {
-        crate::domain::grid::cols(w, self.w) * self.h
+        crate::domain::grid::cols(self.flow_width(w), self.w) * self.h
+    }
+
+    pub(super) fn flow_width(self, w: i32) -> i32 {
+        w + if self.compact { (self.w - self.h).max(0) } else { 0 }
     }
 
     pub(super) fn flags(self) -> DRAW_TEXT_FORMAT {
@@ -40,6 +45,9 @@ impl Cell {
 }
 
 pub(super) fn icon_at((x, y): (i32, i32), c: Cell, icon: i32, s: impl Fn(i32) -> i32) -> (i32, i32) {
+    if c.compact || (c.icons() && c.w == icon && c.h == icon) {
+        return (x, y);
+    }
     if c.icons() { (x + (c.w - icon) / 2, y + s(TOP)) } else { (x + s(PAD), y + (c.h - icon) / 2) }
 }
 
@@ -74,6 +82,9 @@ pub(super) fn content(c: Cell, icon: i32, names: impl Iterator<Item = i32>, s: i
 }
 
 pub(super) fn tile((x, y): (i32, i32), c: Cell, icon: i32, label: i32, s: impl Fn(i32) -> i32) -> (i32, i32, i32, i32) {
+    if c.compact || (c.icons() && c.w == icon && c.h == icon) {
+        return (x, y, x + icon, y + icon);
+    }
     if !c.icons() {
         return (x + s(3), y + s(1), x + c.w - s(3), y + c.h - s(1));
     }
@@ -104,7 +115,7 @@ mod tests {
 
     #[test]
     fn list_rows_put_the_name_beside_the_icon() {
-        let (s, c) = (|v: i32| v, Cell { w: 300, h: 40, mode: Mode::List, name_w: 300, line: 16 });
+        let (s, c) = (|v: i32| v, Cell { w: 300, h: 40, mode: Mode::List, name_w: 300, line: 16, compact: false });
         assert_eq!(icon_at((10, 100), c, 24, s), (18, 108));
         let r = label_at((10, 100), c, 24, s);
         assert_eq!((r.left, r.top, r.right, r.bottom), (10 + 16 + 24, 100, 302, 140));
@@ -117,16 +128,30 @@ mod tests {
     #[test]
     fn rich_modes_lay_text_beside_the_icon() {
         let s = |v: i32| v;
-        let d = Cell { w: 600, h: 24, mode: Mode::Details, name_w: 250, line: 16 };
+        let d = Cell { w: 600, h: 24, mode: Mode::Details, name_w: 250, line: 16, compact: false };
         let r = label_at((0, 100), d, 16, s);
         assert_eq!((r.left, r.top, r.right, r.bottom), (32, 100, 242, 124));
-        let t = Cell { w: 260, h: 64, mode: Mode::Tiles, name_w: 260, line: 16 };
+        let t = Cell { w: 260, h: 64, mode: Mode::Tiles, name_w: 260, line: 16, compact: false };
         let r = label_at((10, 0), t, 48, s);
         assert_eq!((r.left, r.top, r.right, r.bottom), (74, 8, 262, 24));
         assert_eq!(icon_at((10, 0), t, 48, s), (18, 8));
-        let c = Cell { w: 400, h: 48, mode: Mode::Content, name_w: 400, line: 16 };
+        let c = Cell { w: 400, h: 48, mode: Mode::Content, name_w: 400, line: 16, compact: false };
         let r = label_at((0, 0), c, 32, s);
         assert_eq!((r.left, r.top, r.right, r.bottom, split(0, c)), (48, 8, 212, 24, 220));
         assert_eq!((content(t, 48, [99].into_iter(), s), tile((0, 0), t, 48, 0, s)), (64, (3, 1, 257, 63)));
+    }
+
+    #[test]
+    fn compact_icon_cells_have_no_padding() {
+        let c = Cell { compact: true, ..Cell::square(16) };
+        assert_eq!(icon_at((10, 20), c, 16, |n| n), (10, 20));
+        assert_eq!(tile((10, 20), c, 16, 0, |n| n), (10, 20, 26, 36));
+        let horizontal = Cell { w: 32, h: 24, compact: true, ..Cell::square(24) };
+        assert_eq!(horizontal.span(56), 48);
+        assert_eq!(icon_at((10, 20), horizontal, 24, |n| n), (10, 20));
+        assert_eq!(tile((10, 20), horizontal, 24, 0, |n| n), (10, 20, 34, 44));
+        let vertical = Cell { w: 24, h: 32, ..horizontal };
+        assert_eq!(vertical.span(24), 32);
+        assert_eq!(icon_at((10, 20), vertical, 24, |n| n), (10, 20));
     }
 }
