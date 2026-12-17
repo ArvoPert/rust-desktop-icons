@@ -66,6 +66,16 @@ pub fn reorder(current: &[String], moved: &[String], before: Option<&str>) -> Ve
     rest
 }
 
+/// Keeps a custom order entry when a file is renamed in place.
+pub fn rename(order: &mut [String], from: &str, to: &str) {
+    if from.eq_ignore_ascii_case(to) {
+        return;
+    }
+    for n in order.iter_mut().filter(|n| n.eq_ignore_ascii_case(from)) {
+        *n = to.to_string();
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -99,6 +109,15 @@ mod tests {
         assert_eq!(mv(&["b"], None), ["a", "c", "d", "b"]);
         assert_eq!(mv(&["b"], Some("b")), ["a", "c", "d", "b"]);
         assert_eq!(mv(&["x"], Some("a")), ["x", "a", "b", "c", "d"]);
+    }
+
+    #[test]
+    fn renaming_keeps_custom_order_place() {
+        let mut order = ["a.txt", "b.txt", "c.txt"].map(String::from);
+        rename(&mut order, "b.txt", "renamed.txt");
+        assert_eq!(order, ["a.txt", "renamed.txt", "c.txt"].map(String::from));
+        rename(&mut order, "missing", "x");
+        assert_eq!(order[1], "renamed.txt");
     }
 
     #[test]

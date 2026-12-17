@@ -42,6 +42,7 @@ pub(super) fn compose(h: HWND, f: &domain::Fence, ((w, ht), opened): Sizes, open
         let titles = spans.iter().map(|sp| a.t(crate::i18n::column(sp.0)).to_string()).collect();
         let header = columns::Header { spans: &spans, sort, titles };
         let (ft, fi, glyphs, empty) = (title_font(a, h), label_font(a, h), a.icon_font(s(13)), a.t(crate::i18n::T::FilterHint));
+        let bar_glyphs = a.icon_font(f.look.bar_thickness.scale(s(13)).max(1));
         let fq = bar_font(a, h, FW_NORMAL.0);
         let (unavailable, hint) = (a.t(crate::i18n::T::FolderUnavailable).to_owned(), a.t(crate::i18n::T::NoteHint).to_owned());
         let peeking = crate::visibility::peeking();
@@ -195,7 +196,7 @@ pub(super) fn compose(h: HWND, f: &domain::Fence, ((w, ht), opened): Sizes, open
             });
             let (hf, hint) = (hidden.as_ref().unwrap_or(f), hint.filter(|_| !mask.titles));
             let tabs = (!rolled).then_some(f.tab);
-            header::paint(&mut frame, &g, (ft, fq, glyphs, loupe), (hf, hint.as_deref()), tabs, field.as_ref(), s);
+            header::paint(&mut frame, &g, (ft, fq, bar_glyphs, loupe), (hf, hint.as_deref()), tabs, field.as_ref(), s);
         }
         let mut c = frame.canvas();
         if f.look.glass && !f.compact_bar() {

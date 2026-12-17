@@ -6,7 +6,7 @@ use crate::{
         side::Geo,
     },
     fence::{layout, render, to_client, view},
-    win::{cursor_pos, scale, window_rect},
+    win::{cursor_pos, key_down, scale, window_rect},
 };
 use windows::Win32::{
     Foundation::{HWND, RECT},
@@ -97,11 +97,11 @@ fn tool(h: HWND, t: toolbar::Tool, r: toolbar::Rect, was: Option<pick::Kind>) {
         toolbar::Tool::Flag(f) => n.ed.toggle(f),
         toolbar::Tool::Block(b) => n.ed.set_block(b),
         toolbar::Tool::Color => {
-            n.palette ^= true;
+            n.palette = true;
             false
         }
         toolbar::Tool::Swatch(c) => {
-            n.palette = false;
+            n.palette = true;
             n.ed.color(c)
         }
         toolbar::Tool::Box(_) => false,
@@ -119,6 +119,9 @@ pub(in crate::fence) fn down(h: HWND, p: (i32, i32), shift: bool) -> bool {
         Some(Hit::Tool(t, r)) => tool(h, t, r, was),
         Some(Hit::Check(line)) => check(h, line),
         Some(Hit::Text(pos)) => {
+            if !shift && !key_down(VK_CONTROL) && open_link(h, pos) {
+                return true;
+            }
             let extend = shift && editing(h);
             begin(h);
             note(h, |n| {
@@ -131,6 +134,23 @@ pub(in crate::fence) fn down(h: HWND, p: (i32, i32), shift: bool) -> bool {
         }
         None => return editing(h),
     }
+    true
+}
+
+fn open_link(h: HWND, pos: Pos) -> bool {
+    let url = with(|a| {
+        let doc = match a.view(h)?.note.as_ref() {
+            Some(n) => n.ed.doc.clone(),
+            None => Doc::parse(a.fence_of(h)?.active().note.as_deref()?),
+        };
+        let line = doc.lines.get(pos.line)?;
+        crate::domain::note::links::at(&line.text, pos.col)
+    })
+    .flatten();
+    let Some(url) = url else {
+        return false;
+    };
+    crate::shell::open(std::path::Path::new(&url));
     true
 }
 

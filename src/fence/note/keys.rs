@@ -106,7 +106,12 @@ pub(in crate::fence) fn key(h: HWND, vk: u16) -> bool {
         return false;
     }
     match act(h, k, (ctrl, key_down(VK_SHIFT))) {
-        Some(Act::Finish) => finish(h),
+        Some(Act::Finish) => {
+            finish(h);
+            if super::active(h) {
+                super::begin(h);
+            }
+        }
         Some(Act::Copy(t)) => {
             copy(h, &t);
         }

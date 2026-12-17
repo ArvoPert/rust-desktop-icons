@@ -70,6 +70,17 @@ pub struct Slot {
     pub row: u16,
 }
 
+impl Slot {
+    pub fn rename(slots: &mut [Slot], from: &str, to: &str) {
+        if from.eq_ignore_ascii_case(to) {
+            return;
+        }
+        for s in slots.iter_mut().filter(|s| s.name.eq_ignore_ascii_case(from)) {
+            s.name = to.to_string();
+        }
+    }
+}
+
 impl Tab {
     pub fn mode(&self, list: bool) -> Mode {
         self.view.unwrap_or(if list { Mode::List } else { Mode::Icons })
@@ -179,7 +190,8 @@ impl Fence {
     }
 
     pub fn new(id: u64, title: &str, (x, y, w, h): (i32, i32, i32, i32), look: Look) -> Self {
-        let tabs = vec![Tab { id, title: title.into(), ..Tab::default() }];
+        let view = Some(if look.list { Mode::List } else { Mode::Icons });
+        let tabs = vec![Tab { id, title: title.into(), view, ..Tab::default() }];
         Self { id, x, y, w, h, look, tabs, custom: Some(vec![]), ..Self::default() }
     }
 

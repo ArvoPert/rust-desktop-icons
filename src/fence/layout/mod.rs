@@ -25,7 +25,8 @@ fn progress(h: HWND, f: &Fence) -> (f32, bool) {
 }
 
 pub(super) fn bar(h: HWND) -> i32 {
-    scale(h, if super::read(h, |f| f.look.glass) == Some(true) { super::GLASS_TITLE } else { super::TITLE })
+    let (glass, thickness) = super::read(h, |f| (f.look.glass, f.look.bar_thickness)).unwrap_or_default();
+    thickness.scale(scale(h, if glass { super::GLASS_TITLE } else { super::TITLE })).max(1)
 }
 
 pub(super) fn side(h: HWND) -> Side {
@@ -91,8 +92,23 @@ pub(super) fn free_slots(a: &mut App, h: HWND, cols: i32) -> Option<std::sync::A
     if !v.browse.is_empty() {
         return None;
     }
-    let wanted: Vec<_> = v.items.iter().map(|it| saved.get(&crate::store::name(&it.path).to_lowercase()).copied()).collect();
-    Some(crate::domain::grid::place(cols, &wanted).into())
+    let names: Vec<String> = v.items.iter().map(|it| crate::store::name(&it.path)).collect();
+    let wanted: Vec<_> = names.iter().map(|n| saved.get(&n.to_lowercase()).copied()).collect();
+    let cells = crate::domain::grid::place(cols, &wanted);
+    if wanted.iter().any(|w| w.is_none())
+        && let Some(t) = a.fence_of(h).map(|f| f.active_mut())
+    {
+        for (name, &(c, r)) in names.iter().zip(&cells) {
+            let (col, row) = (c.clamp(0, u16::MAX as i32) as u16, r.clamp(0, u16::MAX as i32) as u16);
+            if let Some(s) = t.slots.iter_mut().find(|s| s.name.eq_ignore_ascii_case(name)) {
+                (s.col, s.row) = (col, row);
+            } else {
+                t.slots.push(crate::domain::Slot { name: name.clone(), col, row });
+            }
+        }
+        a.save();
+    }
+    Some(cells.into())
 }
 
 fn spot(h: HWND, f: &Fence) -> (i32, (i32, i32)) {

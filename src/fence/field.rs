@@ -19,7 +19,8 @@ struct Spots {
 }
 
 fn spots(len: i32, t: i32, s: &impl Fn(i32) -> i32) -> Spots {
-    let rect = (s(6), s(5), len - s(6), t - s(5));
+    let vertical = s(5).min((t - 1).max(0) / 2);
+    let rect = (s(6), vertical, len - s(6), t - vertical);
     Spots { rect, text: (rect.0 + s(30), len - t) }
 }
 

@@ -94,8 +94,8 @@ pub(super) fn fence_menu(h: HWND) {
         item(styles, 215, a.t(T::StyleGlass), f.look.glass);
         a.sub(look, T::Style, styles, g::TINT);
         a.entry(look, 11, T::Color, false, g::COLOR);
-        a.entry(look, 209, T::Wallpaper, f.look.wallpaper, g::PICTURE);
         a.sub(look, T::Opacity, o, g::OPACITY);
+        a.entry(look, 209, T::Wallpaper, f.look.wallpaper, g::PICTURE);
         let corners = menu();
         for (k, c) in Corner::ALL.iter().enumerate() {
             item(corners, CORNER + k, &c.label(a.t(T::CornerSquare)), f.look.corner == *c);
@@ -130,6 +130,7 @@ pub(super) fn fence_menu(h: HWND) {
         }
         a.sub(m, T::LookMenu, look, g::COLOR);
         if !f.hidden_title() && !f.compact_bar() {
+            a.entry(m, 12, T::Roll, f.rolled, g::ROLL);
             a.entry(behave, 12, T::Roll, f.rolled, g::ROLL);
         }
         a.entry(behave, 18, T::AutoHeight, f.look.auto_height, g::HEIGHT);

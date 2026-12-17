@@ -101,6 +101,9 @@ pub(super) fn select(h: HWND, i: usize) {
         Some((false, _)) => reload(h),
         None => {}
     }
+    if super::note::active(h) {
+        super::note::begin(h);
+    }
 }
 
 fn add(h: HWND, portal: Option<PathBuf>, note: bool) {
@@ -112,8 +115,9 @@ fn add(h: HWND, portal: Option<PathBuf>, note: bool) {
     let Some(dir) = crate::app::edit(|a| {
         let (id, name) = (a.cfg.next_id(), a.t(if note { T::Note } else { T::NewTab }));
         let title = title.unwrap_or_else(|| name.into());
-        let tab = if note { Tab::note(id, &title) } else { Tab { id, title, portal, ..Tab::default() } };
         let f = a.fence_of(h)?;
+        let view = (!note).then_some(if f.look.list { crate::domain::columns::Mode::List } else { crate::domain::columns::Mode::Icons });
+        let tab = if note { Tab::note(id, &title) } else { Tab { id, title, portal, view, ..Tab::default() } };
         f.add_tab(tab).then(|| f.active().files().then(|| store::tab_dir(f.active())))
     })
     .flatten() else {

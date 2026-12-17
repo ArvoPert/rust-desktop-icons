@@ -49,7 +49,8 @@ pub(super) fn title(h: HWND) {
     if layout::borderless(h) && view(h, |v| !std::mem::replace(&mut v.reveal, true)) == Some(true) {
         super::render(h);
     }
-    let (g, pad, wide) = (layout::geo_now(h), scale(h, 5), scale(h, 220));
+    let (g, wide) = (layout::geo_now(h), scale(h, 220));
+    let pad = scale(h, 5).min(g.bar / 4);
     let (x0, y0, x1, _) = g.bar_rect();
     let (left, right) = match g.side {
         Side::Left => (x0 + pad, x0 + wide),
@@ -118,6 +119,12 @@ fn commit_edit(h: HWND, commit: bool) {
                 match result {
                     Ok(()) => {
                         crate::undo::moved(&path, &dest);
+                        if let Some(tab) = super::read(h, |f| f.active().id) {
+                            update_tab(h, tab, |t| {
+                                crate::domain::order::rename(&mut t.order, &file, &name);
+                                crate::domain::Slot::rename(&mut t.slots, &file, &name);
+                            });
+                        }
                         reload(h)
                     }
                     Err(err) => report::alert(T::ErrRename, &format!("{file} → {name} ({err})")),

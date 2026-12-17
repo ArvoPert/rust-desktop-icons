@@ -71,7 +71,7 @@ pub(super) fn begin(h: HWND) {
             return false;
         }
         let ed = Editor::new(Doc::parse(&text));
-        v.note = Some(Note { ed, tab, caret: true, palette: false, drag: false, goal: None, hot: None, before });
+        v.note = Some(Note { ed, tab, caret: true, palette: true, drag: false, goal: None, hot: None, before });
         true
     });
     if fresh == Some(true) {
@@ -82,6 +82,15 @@ pub(super) fn begin(h: HWND) {
         }
     }
     changed(h, false);
+}
+
+pub(super) fn keep(h: HWND) {
+    if !editing(h) {
+        return;
+    }
+    save(h);
+    view(h, |v| v.note.iter_mut().for_each(|n| n.caret = false));
+    let _ = unsafe { DestroyCaret() };
 }
 
 fn put(h: HWND, tab: u64, doc: &Doc) {

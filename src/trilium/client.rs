@@ -4,8 +4,30 @@ use serde::Deserialize;
 use sha2::{Digest, Sha256};
 use std::{io::Read, time::Duration};
 
-pub const SERVER: &str = "https://tr.serpa.ee/etapi";
 const LIMIT: u64 = 2 << 20;
+
+pub fn server_url(input: &str) -> Result<String, String> {
+    let invalid = || "Enter a valid HTTPS server address, for example https://notes.example.com.".to_string();
+    let input = input.trim();
+    if input.len() > 512 || input.chars().any(|c| c.is_control() || c.is_whitespace() || c == '#' || c == '?') {
+        return Err(invalid());
+    }
+    let uri: ureq::http::Uri = input.parse().map_err(|_| invalid())?;
+    let authority = uri.authority().ok_or_else(invalid)?;
+    if uri.scheme_str() != Some("https") || authority.host().is_empty() || authority.as_str().contains('@') || uri.query().is_some() {
+        return Err(invalid());
+    }
+    let path = uri.path().trim_end_matches('/');
+    if path
+        .split('/')
+        .filter(|s| !s.is_empty())
+        .any(|s| s == "." || s == ".." || !s.bytes().all(|c| c.is_ascii_alphanumeric() || b"-._~".contains(&c)))
+        || path.contains("//")
+    {
+        return Err(invalid());
+    }
+    Ok(format!("https://{}{path}", authority.as_str().to_ascii_lowercase()))
+}
 
 pub struct Remote {
     pub local: String,
@@ -28,10 +50,11 @@ struct Note {
 }
 
 impl Client {
-    pub fn new(token: Secret) -> Self {
+    pub fn new(token: Secret, server: &str) -> Result<Self, String> {
+        let server = format!("{}/etapi", server_url(server)?);
         let agent =
             ureq::Agent::config_builder().https_only(true).max_redirects(0).timeout_global(Some(Duration::from_secs(30))).build().into();
-        Self { agent, token, server: SERVER.into() }
+        Ok(Self { agent, token, server })
     }
 
     fn url(&self, id: &str, suffix: &str) -> Result<String, String> {

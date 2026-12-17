@@ -5,6 +5,7 @@ mod pages;
 mod paint;
 mod rows;
 mod rules;
+mod slide;
 
 use crate::{
     app::with,
@@ -32,6 +33,7 @@ pub struct Panel {
     pub scroll: i32,
     pub capture: Option<Slot>,
     pub pressed: bool,
+    pub slide: Option<usize>,
 }
 
 pub fn register_class() {
@@ -64,8 +66,17 @@ pub fn open() {
     }
     let Some(h) = popup::open(CLASS, WS_EX_LAYERED | WS_EX_APPWINDOW, rows::WIDTH, |a| a.top + sys_scale(60)) else { return };
     with(|a| {
-        a.panel =
-            Some(Panel { hwnd: h, hover: None, page_hover: None, page: 0, close_hot: false, scroll: 0, capture: None, pressed: false })
+        a.panel = Some(Panel {
+            hwnd: h,
+            hover: None,
+            page_hover: None,
+            page: 0,
+            close_hot: false,
+            scroll: 0,
+            capture: None,
+            pressed: false,
+            slide: None,
+        })
     });
     refresh();
     popup::show(h);
@@ -152,20 +163,39 @@ fn select(h: HWND, page: usize) {
 unsafe extern "system" fn proc(h: HWND, m: u32, wp: WPARAM, lp: LPARAM) -> LRESULT {
     match m {
         WM_NCHITTEST => return popup::hit(h, lp, crate::layered::chrome::TOP),
-        WM_MOUSEMOVE => track(h, xy(lp)),
+        WM_MOUSEMOVE => {
+            if !slide::drag(h, xy(lp).0) {
+                track(h, xy(lp));
+            }
+        }
         WM_MOUSELEAVE => {
             with(|a| a.panel.as_mut().map(|p| (p.hover, p.page_hover, p.close_hot) = (None, None, false)));
             paint::render(h);
         }
-        WM_LBUTTONDOWN | WM_LBUTTONDBLCLK => _ = with(|a| a.panel.as_mut().map(|p| p.pressed = m == WM_LBUTTONDOWN)),
-        WM_LBUTTONUP if with(|a| a.panel.as_mut().map(|p| std::mem::take(&mut p.pressed))).flatten() == Some(true) => {
+        WM_LBUTTONDOWN | WM_LBUTTONDBLCLK => {
             let p = xy(lp);
-            if inside(&popup::close_rect(h), p) {
-                close();
-            } else if let Some(page) = page_at(h, p) {
-                select(h, page);
-            } else if let Some((i, offset)) = row_hit(h, p) {
-                act::click(h, i, offset);
+            if m == WM_LBUTTONDOWN {
+                if let Some((i, _)) = row_hit(h, p)
+                    && slide::begin(h, i, p.0)
+                {
+                    return LRESULT(0);
+                }
+                _ = with(|a| a.panel.as_mut().map(|p| p.pressed = true));
+            }
+        }
+        WM_LBUTTONUP | WM_CAPTURECHANGED => {
+            if slide::end(h) {
+                return LRESULT(0);
+            }
+            if m == WM_LBUTTONUP && with(|a| a.panel.as_mut().map(|p| std::mem::take(&mut p.pressed))).flatten() == Some(true) {
+                let p = xy(lp);
+                if inside(&popup::close_rect(h), p) {
+                    close();
+                } else if let Some(page) = page_at(h, p) {
+                    select(h, page);
+                } else if let Some((i, offset)) = row_hit(h, p) {
+                    act::click(h, i, offset);
+                }
             }
         }
         WM_MOUSEWHEEL => {

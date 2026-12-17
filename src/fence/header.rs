@@ -19,9 +19,29 @@ pub(super) fn loupe_end(len: i32, f: &Fence, single: bool) -> i32 {
     if single || f.tabs.len() < 2 { len } else { segment(len, f.tabs.len(), f.tab.min(f.tabs.len() - 1)).1 }
 }
 
+fn roll_w(len: i32, t: i32, f: &Fence) -> i32 {
+    if f.hidden_title() || f.compact_bar() || len < t * 3 { 0 } else { t }
+}
+
+/// Right edge reserved for the roll-down button (and loupe when present).
+pub(super) fn chrome_end(len: i32, t: i32, f: &Fence, loupe: Option<bool>) -> i32 {
+    let end = loupe.map(|single| loupe_end(len, f, single)).unwrap_or(len);
+    end - roll_w(len, t, f)
+}
+
+pub(super) fn roll_hit(len: i32, t: i32, f: &Fence, loupe: Option<bool>, along: i32) -> bool {
+    let w = roll_w(len, t, f);
+    if w == 0 {
+        return false;
+    }
+    let end = loupe.map(|single| loupe_end(len, f, single)).unwrap_or(len);
+    (end - w..end).contains(&along)
+}
+
 pub(super) fn room(len: i32, t: i32, f: &Fence, loupe: Option<bool>) -> impl Fn(i32, i32) -> i32 {
-    let end = loupe.map(|single| loupe_end(len, f, single));
-    move |edge, r| if end == Some(edge) { r.min(edge - t) } else { r }
+    let stop = chrome_end(len, t, f, loupe);
+    let edge_at = loupe.map(|single| loupe_end(len, f, single)).unwrap_or(len);
+    move |edge, r| if edge == edge_at || edge == len { r.min(stop) } else { r }
 }
 
 fn text_colors(f: &Fence) -> (u32, u32) {
@@ -90,11 +110,13 @@ fn shapes(c: &mut Canvas, f: &Fence, (active, tabs): (Option<usize>, bool), edge
     if n > 1 && tabs {
         if let Some(i) = active {
             let (x0, x1) = segment(w, n, i.min(n - 1));
-            c.rrect((x0 + s(4), s(4), x1 - s(4), t - s(4)), s(r.min(6)) as f32, flat(premul(ink, 38)), (0, t), false);
+            let pad = s(4).min(t / 4);
+            c.rrect((x0 + s(4), pad, x1 - s(4), t - pad), s(r.min(6)) as f32, flat(premul(ink, 38)), (0, t), false);
         }
         for i in 1..n {
             let x = segment(w, n, i).0;
-            c.rrect((x, s(9), x + 1, t - s(9)), 0., flat(premul(ink, 40)), (0, t), false);
+            let pad = s(9).min((t - 1).max(0) / 2);
+            c.rrect((x, pad, x + 1, t - pad), 0., flat(premul(ink, 40)), (0, t), false);
         }
     }
 }
@@ -171,10 +193,19 @@ pub(super) fn paint(
         (None, Some(font)) => glassbar::text(&bar, font, (f, hint), loupe, side_bar, &s),
         (None, None) => text(&bar, font, (f, hint), t, (s(8), loupe), side_bar),
     }
-    if let Some(single) = loupe.filter(|_| field.is_none()) {
-        let end = loupe_end(len, f, single);
-        let r = RECT { left: end - t, top: 0, right: end - s(4), bottom: t };
-        bar.text(glyphs, &crate::layered::glyph::SEARCH.to_string(), r, DT_CENTER | DT_VCENTER | DT_SINGLELINE);
+    if field.is_none() {
+        let end = loupe.map(|single| loupe_end(len, f, single)).unwrap_or(len);
+        let roll = roll_w(len, t, f);
+        if loupe.is_some() {
+            let left = end - t - roll;
+            let r = RECT { left, top: 0, right: left + t - s(4), bottom: t };
+            bar.text(glyphs, &crate::layered::glyph::SEARCH.to_string(), r, DT_CENTER | DT_VCENTER | DT_SINGLELINE);
+        }
+        if roll > 0 {
+            let glyph = if f.rolled { crate::layered::glyph::DOWN } else { crate::layered::glyph::UP };
+            let r = RECT { left: end - roll, top: 0, right: end - s(4), bottom: t };
+            bar.text(glyphs, &glyph.to_string(), r, DT_CENTER | DT_VCENTER | DT_SINGLELINE);
+        }
     }
     bar.flush();
     let (bx0, by0, bx1, by1) = g.body();

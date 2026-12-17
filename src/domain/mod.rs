@@ -42,7 +42,7 @@ mod zone;
 
 pub use config::Config;
 pub use kind::Kind;
-pub use look::{Corner, Look};
+pub use look::{BarThickness, Corner, Look};
 pub use model::{AppBarEdge, Fence, Slot, TABS, Tab};
 pub use order::Sort;
 pub use zone::{Zone, zone};

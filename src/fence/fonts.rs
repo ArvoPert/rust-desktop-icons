@@ -9,7 +9,7 @@ pub(super) fn title_font(a: &mut App, h: HWND) -> HFONT {
 }
 
 pub(super) fn bar_font(a: &mut App, h: HWND, weight: u32) -> HFONT {
-    let px = a.fence_of(h).map_or(14, |f| f.look.title_size.title_px());
+    let px = a.fence_of(h).map_or(14, |f| f.look.bar_thickness.scale(f.look.title_size.title_px()).max(1));
     a.font(scale(h, px), weight)
 }
 

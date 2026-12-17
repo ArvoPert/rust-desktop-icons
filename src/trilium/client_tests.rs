@@ -73,7 +73,8 @@ const META: &str = r#"{"type":"text","mime":"text/html","isProtected":false}"#;
 #[ignore = "requires an explicitly selected Trilium note and a token in Windows Credential Manager"]
 fn configured_trilium_note_can_be_read() {
     let id = std::env::var("RDI_TRILIUM_TEST_NOTE").expect("Set RDI_TRILIUM_TEST_NOTE to the note ID to read.");
-    let client = Client::new(super::super::credentials::load().expect("No configured ETAPI token."));
+    let server = server_url(&std::env::var("RDI_TRILIUM_TEST_SERVER").expect("Set RDI_TRILIUM_TEST_SERVER.")).unwrap();
+    let client = Client::new(super::super::credentials::load(&server).expect("No configured ETAPI token."), &server).unwrap();
     client.load(&id).unwrap_or_else(|e| panic!("Import failed: {e}"));
 }
 
@@ -81,7 +82,8 @@ fn configured_trilium_note_can_be_read() {
 #[ignore = "WRITES a temporary test paragraph to the explicitly selected note, then restores its original HTML"]
 fn configured_trilium_note_round_trip() {
     let id = std::env::var("RDI_TRILIUM_TEST_NOTE").expect("Set RDI_TRILIUM_TEST_NOTE to the note ID to test.");
-    let client = Client::new(super::super::credentials::load().expect("No configured ETAPI token."));
+    let server = server_url(&std::env::var("RDI_TRILIUM_TEST_SERVER").expect("Set RDI_TRILIUM_TEST_SERVER.")).unwrap();
+    let client = Client::new(super::super::credentials::load(&server).expect("No configured ETAPI token."), &server).unwrap();
     let original = client.get(&id, "/content").unwrap();
     let before = client.load(&id).unwrap();
     assert_eq!(before.hash, hash(&original), "The note changed before the test started.");
@@ -109,6 +111,25 @@ fn configured_trilium_note_round_trip() {
     let uploaded = result.expect("Upload failed; original content was restored.").expect("The note changed before upload.");
     assert_eq!(uploaded.local, local);
     assert_eq!(client.load(&id).unwrap().local, before.local);
+}
+
+#[test]
+fn server_address_requires_https_and_rejects_ambiguous_destinations() {
+    assert_eq!(server_url(" https://NOTES.example.com/ ").unwrap(), "https://notes.example.com");
+    assert_eq!(server_url("https://notes.example.com:8443/trilium/").unwrap(), "https://notes.example.com:8443/trilium");
+    for bad in [
+        "",
+        "http://notes.example.com",
+        "https://user@notes.example.com",
+        "https://notes.example.com/?q=x",
+        "https://notes.example.com/#fragment",
+        "https://notes.example.com/a/../b",
+        "https://notes.example.com/%2e%2e",
+        "https://notes.example.com/a//b",
+        "https://notes.example.com/\r\nHeader:bad",
+    ] {
+        assert!(server_url(bad).is_err(), "accepted {bad:?}");
+    }
 }
 
 #[test]

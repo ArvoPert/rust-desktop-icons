@@ -25,6 +25,34 @@ fn item(n: usize) -> Item {
 }
 
 #[test]
+fn title_bar_thickness_changes_geometry_on_all_sides() {
+    use crate::domain::BarThickness;
+    let window = window();
+    let h = window.0;
+    let f = Fence::new(1, "Title", (100, 100, scale(h, 400), scale(h, 300)), Look::default());
+    with_test_fence(h, f, vec![item(0)], || {
+        for glass in [false, true] {
+            for thickness in BarThickness::ALL {
+                with(|a| {
+                    let look = &mut a.fence_of(h).unwrap().look;
+                    look.glass = glass;
+                    look.bar_thickness = thickness;
+                });
+                let expected = thickness.scale(scale(h, if glass { 40 } else { 34 }));
+                assert_eq!(layout::bar(h), expected);
+                for side in [Side::Top, Side::Bottom, Side::Left, Side::Right] {
+                    with(|a| a.view(h).unwrap().side = side);
+                    let geo = layout::geo(h, (scale(h, 400), scale(h, 300)));
+                    assert_eq!(geo.bar, expected);
+                    let (x0, y0, x1, y1) = geo.bar_rect();
+                    assert_eq!(if side.vertical() { x1 - x0 } else { y1 - y0 }, expected);
+                }
+            }
+        }
+    });
+}
+
+#[test]
 fn vertical_auto_size_removes_unused_columns_and_preserves_wrapping() {
     let window = window();
     let h = window.0;

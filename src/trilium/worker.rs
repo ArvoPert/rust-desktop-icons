@@ -24,13 +24,12 @@ pub struct Reply {
 }
 
 pub fn run(jobs: Vec<Job>) -> Vec<Reply> {
-    let client = credentials::load().map(Client::new);
     jobs.into_iter()
         .map(|job| {
-            let outcome = match &client {
-                Ok(client) => sync(client, &job),
-                Err(e) => Err(e.clone()),
-            };
+            let outcome = super::client::server_url(&job.binding.server)
+                .map_err(|_| "Server address missing or invalid. Use Trilium: connect again to set the address.".to_string())
+                .and_then(|server| credentials::load(&server).and_then(|token| Client::new(token, &server)))
+                .and_then(|client| sync(&client, &job));
             Reply { job, outcome }
         })
         .collect()
