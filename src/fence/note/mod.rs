@@ -48,9 +48,9 @@ pub(super) fn values(n: &Note, b: &Body) -> (Option<String>, Option<u8>) {
     (font, size)
 }
 
-pub(super) fn tool_state(n: &Note, b: &Body, open: Option<pick::Kind>) -> ToolState {
+pub(super) fn tool_state(n: &Note, b: &Body, open: Option<pick::Kind>, opacity: u32) -> ToolState {
     let (font, size) = values(n, b);
-    ToolState { style: n.ed.style(), block: n.ed.block(), palette: n.palette, font, size, open, hot: n.hot }
+    ToolState { style: n.ed.style(), block: n.ed.block(), palette: n.palette, opacity, font, size, open, hot: n.hot }
 }
 
 fn wake(h: HWND) {
@@ -71,7 +71,7 @@ pub(super) fn begin(h: HWND) {
             return false;
         }
         let ed = Editor::new(Doc::parse(&text));
-        v.note = Some(Note { ed, tab, caret: true, palette: true, drag: false, goal: None, hot: None, before });
+        v.note = Some(Note { ed, tab, caret: true, palette: true, drag: false, slide: false, goal: None, hot: None, before });
         true
     });
     if fresh == Some(true) {

@@ -32,6 +32,7 @@ pub struct Note {
     pub caret: bool,
     pub palette: bool,
     pub drag: bool,
+    pub slide: bool,
     pub goal: Option<i32>,
     pub hot: Option<usize>,
     pub before: Option<crate::domain::Config>,

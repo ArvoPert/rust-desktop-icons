@@ -63,6 +63,8 @@ pub struct Tab {
     pub free: bool,
     #[serde(skip_serializing_if = "Vec::is_empty", deserialize_with = "compat::known")]
     pub slots: Vec<Slot>,
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub folder_slots: BTreeMap<String, Vec<Slot>>,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -105,6 +107,37 @@ impl Tab {
                 self.folder_views.insert(view_key(p), mode);
             }
             None => self.view = Some(mode),
+        }
+    }
+
+    pub fn slots_at(&self, dir: Option<&Path>) -> &[Slot] {
+        match dir {
+            Some(p) => self.folder_slots.get(&view_key(p)).map_or(&[], Vec::as_slice),
+            None => &self.slots,
+        }
+    }
+
+    pub fn set_slots_at(&mut self, dir: Option<&Path>, slots: Vec<Slot>) {
+        match dir {
+            Some(p) => {
+                if slots.is_empty() {
+                    self.folder_slots.remove(&view_key(p));
+                } else {
+                    self.folder_slots.insert(view_key(p), slots);
+                }
+            }
+            None => self.slots = slots,
+        }
+    }
+
+    pub fn rename_slot_at(&mut self, dir: Option<&Path>, from: &str, to: &str) {
+        match dir {
+            Some(p) => {
+                if let Some(slots) = self.folder_slots.get_mut(&view_key(p)) {
+                    Slot::rename(slots, from, to);
+                }
+            }
+            None => Slot::rename(&mut self.slots, from, to),
         }
     }
 
@@ -309,6 +342,11 @@ mod tests {
         assert_eq!(t.mode_at(Some(Path::new(r"C:\Other")), false), Mode::Icons);
         let round: Tab = serde_json::from_str(&serde_json::to_string(&t).unwrap()).unwrap();
         assert_eq!(round.folder_views.get(r"c:\docs"), Some(&Mode::Details));
+        t.set_slots_at(Some(Path::new(r"C:\Docs")), vec![Slot { name: "a.txt".into(), col: 2, row: 1 }]);
+        assert_eq!(t.slots_at(Some(Path::new(r"c:\docs")))[0].col, 2);
+        assert!(t.slots_at(None).is_empty());
+        t.rename_slot_at(Some(Path::new(r"C:\Docs")), "a.txt", "b.txt");
+        assert_eq!(t.slots_at(Some(Path::new(r"c:\docs")))[0].name, "b.txt");
         let json = r#"{"id":1,"view":"Gallery","columns":[{"col":"Size","w":90},{"col":"Rating","w":50},{"col":"Size","w":3}]}"#;
         let f: Fence = serde_json::from_str(&format!(r#"{{"id":1,"tabs":[{json}]}}"#)).unwrap();
         let t = &f.sanitized().tabs[0];

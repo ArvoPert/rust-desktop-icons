@@ -120,9 +120,12 @@ fn commit_edit(h: HWND, commit: bool) {
                     Ok(()) => {
                         crate::undo::moved(&path, &dest);
                         if let Some(tab) = super::read(h, |f| f.active().id) {
+                            let dir = super::browse::current(h);
                             update_tab(h, tab, |t| {
-                                crate::domain::order::rename(&mut t.order, &file, &name);
-                                crate::domain::Slot::rename(&mut t.slots, &file, &name);
+                                if dir.is_none() {
+                                    crate::domain::order::rename(&mut t.order, &file, &name);
+                                }
+                                t.rename_slot_at(dir.as_deref(), &file, &name);
                             });
                         }
                         reload(h)

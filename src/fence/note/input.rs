@@ -2,10 +2,12 @@ use super::{active, begin, body, changed, editing, pick, store, toolbar, values}
 use crate::{
     app::{Note, with},
     domain::{
+        Look,
+        inherit::Field,
         note::{Doc, Pos, fonts},
         side::Geo,
     },
-    fence::{layout, render, to_client, view},
+    fence::{layout, read, render, to_client, update, view},
     win::{cursor_pos, key_down, scale, window_rect},
 };
 use windows::Win32::{
@@ -89,9 +91,31 @@ fn drop_down(h: HWND, k: pick::Kind, r: toolbar::Rect) {
     render(h);
 }
 
-fn tool(h: HWND, t: toolbar::Tool, r: toolbar::Rect, was: Option<pick::Kind>) {
+fn set_opacity(h: HWND, pct: u32) {
+    let cur = read(h, |f| f.look.percent()).unwrap_or(50);
+    if pct == cur {
+        return;
+    }
+    update(h, |f| f.set(Field::Alpha, |l| l.alpha = Look::alpha_for(pct)));
+    render(h);
+}
+
+fn slide_opacity(h: HWND, x: i32, r: toolbar::Rect) {
+    set_opacity(h, toolbar::opacity_at(x, r));
+}
+
+fn tool(h: HWND, t: toolbar::Tool, r: toolbar::Rect, was: Option<pick::Kind>, x: i32) {
     if let toolbar::Tool::Box(k) = t {
         return if was == Some(k) { render(h) } else { drop_down(h, k, r) };
+    }
+    if t == toolbar::Tool::Opacity {
+        note(h, |n| {
+            n.slide = true;
+            false
+        });
+        unsafe { SetCapture(h) };
+        slide_opacity(h, x, r);
+        return;
     }
     let edited = note(h, |n| match t {
         toolbar::Tool::Flag(f) => n.ed.toggle(f),
@@ -104,7 +128,7 @@ fn tool(h: HWND, t: toolbar::Tool, r: toolbar::Rect, was: Option<pick::Kind>) {
             n.palette = true;
             n.ed.color(c)
         }
-        toolbar::Tool::Box(_) => false,
+        toolbar::Tool::Box(_) | toolbar::Tool::Opacity => false,
     });
     changed(h, edited == Some(true));
 }
@@ -116,7 +140,7 @@ pub(in crate::fence) fn down(h: HWND, p: (i32, i32), shift: bool) -> bool {
     let was = pick::opened(h);
     pick::close();
     match hit(h, p) {
-        Some(Hit::Tool(t, r)) => tool(h, t, r, was),
+        Some(Hit::Tool(t, r)) => tool(h, t, r, was, p.0 - layout::geo_now(h).head_rect().0),
         Some(Hit::Check(line)) => check(h, line),
         Some(Hit::Text(pos)) => {
             if !shift && !key_down(VK_CONTROL) && open_link(h, pos) {
@@ -169,6 +193,16 @@ pub(in crate::fence) fn double(h: HWND, p: (i32, i32)) -> bool {
 }
 
 pub(in crate::fence) fn track(h: HWND, p: (i32, i32)) -> bool {
+    if view(h, |v| v.note.as_ref().is_some_and(|n| n.slide)) == Some(true) {
+        let g = layout::geo_now(h);
+        let (hx0, hy0, hx1, _) = g.head_rect();
+        let local = (p.0 - hx0, p.1 - hy0);
+        let track = toolbar::tools(hx1 - hx0, true, &|v| scale(h, v)).into_iter().find_map(|(t, r)| (t == toolbar::Tool::Opacity).then_some(r));
+        if let Some(r) = track {
+            slide_opacity(h, local.0, r);
+        }
+        return true;
+    }
     if view(h, |v| v.note.as_ref().is_some_and(|n| n.drag)) == Some(true) {
         let g = layout::geo_now(h);
         let (x0, y0, x1, y1) = g.rows();
@@ -197,7 +231,11 @@ pub(in crate::fence) fn track(h: HWND, p: (i32, i32)) -> bool {
 }
 
 pub(in crate::fence) fn up(h: HWND) -> bool {
-    let was = note(h, |n| std::mem::take(&mut n.drag)) == Some(true);
+    let was = note(h, |n| {
+        let drag = std::mem::take(&mut n.drag);
+        let slide = std::mem::take(&mut n.slide);
+        drag || slide
+    }) == Some(true);
     if was {
         let _ = unsafe { ReleaseCapture() };
     }

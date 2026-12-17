@@ -91,18 +91,25 @@ fn place_free(h: HWND, moved: &[PathBuf], target: (i32, i32), (pos, cols): (Vec<
     if shown.len() != pos.len() {
         return;
     }
+    let dir = super::browse::current(h);
     let names: Vec<String> = shown.iter().map(|p| store::name(p)).collect();
     let picked: Vec<usize> =
         moved.iter().map(|m| store::name(m)).filter_map(|m| names.iter().position(|n| n.eq_ignore_ascii_case(&m))).collect();
     let cells = grid::drop_at(&pos, &picked, target, cols);
     update(h, |f| {
         let t = f.active_mut();
-        t.slots.retain(|s| !names.iter().any(|n| n.eq_ignore_ascii_case(&s.name)));
-        t.slots.extend(names.iter().zip(&cells).map(|(n, &(c, r))| Slot {
+        let mut slots: Vec<Slot> = t
+            .slots_at(dir.as_deref())
+            .iter()
+            .filter(|s| !names.iter().any(|n| n.eq_ignore_ascii_case(&s.name)))
+            .cloned()
+            .collect();
+        slots.extend(names.iter().zip(&cells).map(|(n, &(c, r))| Slot {
             name: n.clone(),
             col: c.clamp(0, u16::MAX as i32) as u16,
             row: r.clamp(0, u16::MAX as i32) as u16,
         }));
+        t.set_slots_at(dir.as_deref(), slots);
     });
     super::layout::apply(h);
     super::render(h);
