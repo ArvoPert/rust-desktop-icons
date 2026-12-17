@@ -15,17 +15,18 @@ const RULE: usize = 80;
 const MODE: usize = 250;
 const FREE: usize = 290;
 
-pub(super) fn submenus(a: &mut App, m: HMENU, (t, list): (&Tab, bool)) {
+pub(super) fn submenus(a: &mut App, m: HMENU, h: HWND, (t, list): (&Tab, bool)) {
+    let view = t.mode_at(super::browse::current(h).as_deref(), list);
     let modes = menu();
     for (k, md) in Mode::ALL.iter().enumerate() {
-        item(modes, MODE + k, a.t(i18n::mode(*md)), t.mode(list) == *md);
+        item(modes, MODE + k, a.t(i18n::mode(*md)), view == *md);
     }
     a.sub(m, T::ViewMode, modes, g::VIEW);
     let sorts = menu();
     for (k, s) in Sort::ALL.iter().enumerate() {
         item(sorts, SORT + k, a.t(i18n::sort(*s)), t.sort == *s);
     }
-    if t.mode(list) == Mode::Icons {
+    if view == Mode::Icons {
         separator(sorts);
         item(sorts, FREE, "Free placement (drag to any cell)", t.free);
     }
@@ -57,7 +58,8 @@ fn set_order(h: HWND, sort: Sort, order: Option<Vec<String>>) {
 pub(super) fn handle(h: HWND, id: usize) -> bool {
     match id {
         k if (MODE..MODE + Mode::ALL.len()).contains(&k) => {
-            update(h, |f| f.active_mut().view = Some(Mode::ALL[k - MODE]));
+            let dir = super::browse::current(h);
+            update(h, |f| f.active_mut().set_view_at(dir.as_deref(), Mode::ALL[k - MODE]));
             reload(h);
         }
         k if (SORT..SORT + Sort::ALL.len()).contains(&k) => set_order(h, Sort::ALL[k - SORT], names(h)),

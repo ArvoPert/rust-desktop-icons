@@ -22,7 +22,7 @@ pub(in crate::fence) fn tail(a: &mut App, h: HWND, w: i32, (cell, icon): (i32, i
     if a.fence_of(h).is_some_and(|f| f.compact_bar()) {
         return icon;
     }
-    if a.fence_of(h).is_some_and(|f| f.mode() != Mode::Icons) {
+    if super::super::modes::mode(h) != Mode::Icons {
         return cell + margin(a, h);
     }
     let font = a.fence_of(h).is_some_and(|f| f.look.labels).then(|| label_font(a, h));
@@ -49,7 +49,7 @@ pub(in crate::fence) fn margin(a: &mut App, h: HWND) -> i32 {
     if a.fence_of(h).is_some_and(|f| f.compact_bar()) {
         return 0;
     }
-    scale(h, if a.fence_of(h).is_some_and(|f| f.mode() != Mode::Icons) { GAP } else { GAP + cell::TOP - EDGE })
+    scale(h, if super::super::modes::mode(h) != Mode::Icons { GAP } else { GAP + cell::TOP - EDGE })
 }
 
 pub(super) fn fit(h: HWND, f: &Fence, max: i32) -> i32 {

@@ -85,7 +85,8 @@ pub(super) fn moving(h: HWND, lp: LPARAM) {
 }
 
 fn grid(h: HWND, r: snap::Rect, sides: [bool; 4], a: snap::Rect) -> (Option<i32>, Option<i32>) {
-    let Some((vertical, auto, list)) = read(h, |f| (f.vertical, f.auto_height(), f.mode() != crate::domain::columns::Mode::Icons)) else {
+    let list = super::modes::mode(h) != crate::domain::columns::Mode::Icons;
+    let Some((vertical, auto)) = read(h, |f| (f.vertical, f.auto_height())) else {
         return (None, None);
     };
     let (cell, open) = (metrics(h).0, view(h, |v| v.unroll >= 1.) == Some(true));

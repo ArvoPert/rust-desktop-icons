@@ -41,40 +41,87 @@ pub fn get() -> Option<(Vec<PathBuf>, bool)> {
 
 const UNICODE: u32 = 13;
 
-pub fn set_text(h: HWND, text: &str) -> bool {
+fn note_format() -> u32 {
+    unsafe { RegisterClipboardFormatW(w!("RustDesktopIcons.NoteMarkup")) }
+}
+
+fn global_wide(text: &str) -> Option<HGLOBAL> {
     let wide: Vec<u16> = text.encode_utf16().chain([0]).collect();
     unsafe {
-        let Ok(g) = GlobalAlloc(GMEM_MOVEABLE, wide.len() * 2) else { return false };
+        let g = GlobalAlloc(GMEM_MOVEABLE, wide.len() * 2).ok()?;
         let p = GlobalLock(g) as *mut u16;
-        let done = !p.is_null() && {
-            std::ptr::copy_nonoverlapping(wide.as_ptr(), p, wide.len());
-            let _ = GlobalUnlock(g);
-            OpenClipboard(Some(h)).is_ok() && {
-                let set = EmptyClipboard().is_ok() && SetClipboardData(UNICODE, Some(HANDLE(g.0))).is_ok();
-                let _ = CloseClipboard();
-                set
+        if p.is_null() {
+            let _ = GlobalFree(Some(g));
+            return None;
+        }
+        std::ptr::copy_nonoverlapping(wide.as_ptr(), p, wide.len());
+        let _ = GlobalUnlock(g);
+        Some(g)
+    }
+}
+
+fn read_wide(g: HGLOBAL) -> Option<String> {
+    unsafe {
+        let p = GlobalLock(g) as *const u16;
+        let s = (!p.is_null()).then(|| {
+            let n = (0..).take_while(|&i| *p.add(i) != 0).count();
+            String::from_utf16_lossy(std::slice::from_raw_parts(p, n))
+        });
+        let _ = GlobalUnlock(g);
+        s
+    }
+}
+
+fn set_formats(h: HWND, parts: &[(u32, &str)]) -> bool {
+    let mut globals = Vec::with_capacity(parts.len());
+    for &(_, text) in parts {
+        let Some(g) = global_wide(text) else {
+            for g in globals {
+                unsafe {
+                    let _ = GlobalFree(Some(g));
+                }
             }
+            return false;
+        };
+        globals.push(g);
+    }
+    unsafe {
+        let done = OpenClipboard(Some(h)).is_ok() && {
+            let set = EmptyClipboard().is_ok()
+                && parts.iter().zip(&globals).all(|(&(fmt, _), g)| SetClipboardData(fmt, Some(HANDLE(g.0))).is_ok());
+            let _ = CloseClipboard();
+            set
         };
         if !done {
-            let _ = GlobalFree(Some(g));
+            for g in globals {
+                let _ = GlobalFree(Some(g));
+            }
         }
         done
     }
 }
 
+pub fn set_text(h: HWND, text: &str) -> bool {
+    set_formats(h, &[(UNICODE, text)])
+}
+
+pub fn set_note(h: HWND, plain: &str, markup: &str) -> bool {
+    set_formats(h, &[(UNICODE, plain), (note_format(), markup)])
+}
+
 pub fn text(h: HWND) -> Option<String> {
     unsafe {
         OpenClipboard(Some(h)).ok()?;
-        let out = GetClipboardData(UNICODE).ok().and_then(|d| {
-            let g = HGLOBAL(d.0);
-            let p = GlobalLock(g) as *const u16;
-            let s = (!p.is_null()).then(|| {
-                let n = (0..).take_while(|&i| *p.add(i) != 0).count();
-                String::from_utf16_lossy(std::slice::from_raw_parts(p, n))
-            });
-            let _ = GlobalUnlock(g);
-            s
-        });
+        let out = GetClipboardData(UNICODE).ok().and_then(|d| read_wide(HGLOBAL(d.0)));
+        let _ = CloseClipboard();
+        out
+    }
+}
+
+pub fn note(h: HWND) -> Option<String> {
+    unsafe {
+        OpenClipboard(Some(h)).ok()?;
+        let out = GetClipboardData(note_format()).ok().and_then(|d| read_wide(HGLOBAL(d.0)));
         let _ = CloseClipboard();
         out
     }

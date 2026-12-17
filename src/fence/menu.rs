@@ -78,7 +78,7 @@ pub(super) fn fence_menu(h: HWND) {
         a.entry(m, 10, T::Rename, false, g::RENAME);
         if !note {
             a.entry(m, 212, T::FilterFence, false, g::SEARCH);
-            arrange::submenus(a, m, (f.active(), f.look.list));
+            arrange::submenus(a, m, h, (f.active(), f.look.list));
             a.sub(m, T::SystemIcons, sys, g::PC);
             let folders = menu();
             item(folders, 63, a.t(T::InFence), f.look.browse);

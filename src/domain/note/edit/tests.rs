@@ -85,6 +85,19 @@ fn a_selection_is_replaced_copied_and_cut_across_lines() {
 }
 
 #[test]
+fn markup_copy_keeps_bold_and_color() {
+    let mut e = ed("**{#0000ff}Hi** there");
+    e.go(at(0, 0), false);
+    e.go(at(0, 2), true);
+    let mark = e.selected_markup();
+    assert!(mark.contains("**") && mark.contains("{#0000ff}"), "{mark}");
+    e.go(at(0, 8), false);
+    assert!(e.insert_markup(&mark));
+    assert_eq!(e.doc.plain(), "Hi thereHi");
+    assert!(e.doc.lines[0].styles[8].bold && e.doc.lines[0].styles[8].color == Some(0xFF));
+}
+
+#[test]
 fn styles_apply_to_the_selection_or_to_what_is_typed_next() {
     let mut e = ed("plain");
     e.toggle(Flag::Bold);

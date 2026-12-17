@@ -11,7 +11,7 @@ use super::{
     system::Sys,
 };
 use serde::{Deserialize, Serialize};
-use std::path::PathBuf;
+use std::{collections::BTreeMap, path::{Path, PathBuf}};
 
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
 pub enum AppBarEdge {
@@ -51,6 +51,8 @@ pub struct Tab {
     pub desc: bool,
     #[serde(skip_serializing_if = "Option::is_none", deserialize_with = "compat::or_default")]
     pub view: Option<Mode>,
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub folder_views: BTreeMap<String, Mode>,
     #[serde(skip_serializing_if = "Option::is_none", deserialize_with = "compat::some_known")]
     pub columns: Option<Vec<Column>>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -81,9 +83,29 @@ impl Slot {
     }
 }
 
+fn view_key(p: &Path) -> String {
+    p.to_string_lossy().to_lowercase()
+}
+
 impl Tab {
     pub fn mode(&self, list: bool) -> Mode {
         self.view.unwrap_or(if list { Mode::List } else { Mode::Icons })
+    }
+
+    pub fn mode_at(&self, dir: Option<&Path>, list: bool) -> Mode {
+        match dir {
+            Some(p) => self.folder_views.get(&view_key(p)).copied().unwrap_or_else(|| self.mode(list)),
+            None => self.mode(list),
+        }
+    }
+
+    pub fn set_view_at(&mut self, dir: Option<&Path>, mode: Mode) {
+        match dir {
+            Some(p) => {
+                self.folder_views.insert(view_key(p), mode);
+            }
+            None => self.view = Some(mode),
+        }
     }
 
     pub fn columns(&self) -> Vec<Column> {
@@ -203,6 +225,10 @@ impl Fence {
         self.active().mode(self.look.list)
     }
 
+    pub fn mode_at(&self, dir: Option<&Path>) -> Mode {
+        self.active().mode_at(dir, self.look.list)
+    }
+
     pub fn auto_height(&self) -> bool {
         self.look.auto_height && (!self.vertical || self.mode() == Mode::Icons)
     }
@@ -276,6 +302,13 @@ mod tests {
         assert_eq!((t.mode(false), t.mode(true), t.columns()), (Mode::Icons, Mode::List, columns::defaults()));
         let t = Tab { view: Some(Mode::Details), columns: Some(vec![]), ..Tab::default() };
         assert_eq!((t.mode(true), t.columns()), (Mode::Details, vec![]));
+        let mut t = Tab { view: Some(Mode::Icons), ..Tab::default() };
+        t.set_view_at(Some(Path::new(r"C:\Docs")), Mode::Details);
+        assert_eq!(t.mode_at(Some(Path::new(r"c:\docs")), false), Mode::Details);
+        assert_eq!(t.mode_at(None, false), Mode::Icons);
+        assert_eq!(t.mode_at(Some(Path::new(r"C:\Other")), false), Mode::Icons);
+        let round: Tab = serde_json::from_str(&serde_json::to_string(&t).unwrap()).unwrap();
+        assert_eq!(round.folder_views.get(r"c:\docs"), Some(&Mode::Details));
         let json = r#"{"id":1,"view":"Gallery","columns":[{"col":"Size","w":90},{"col":"Rating","w":50},{"col":"Size","w":3}]}"#;
         let f: Fence = serde_json::from_str(&format!(r#"{{"id":1,"tabs":[{json}]}}"#)).unwrap();
         let t = &f.sanitized().tabs[0];

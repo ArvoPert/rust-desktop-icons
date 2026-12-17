@@ -19,11 +19,15 @@ pub(super) fn compact_gap(icon: i32) -> i32 {
 }
 
 pub(super) fn mode(h: HWND) -> Mode {
-    read(h, |f| if f.compact_bar() { Mode::Icons } else { f.mode() }).unwrap_or_default()
+    let dir = super::browse::current(h);
+    read(h, |f| if f.compact_bar() { Mode::Icons } else { f.mode_at(dir.as_deref()) }).unwrap_or_default()
 }
 
 pub(super) fn metrics(h: HWND) -> (i32, i32) {
-    let Some((look, mode, compact, edge)) = read(h, |f| (f.look.clone(), f.mode(), f.compact_bar(), f.appbar)) else {
+    let dir = super::browse::current(h);
+    let Some((look, mode, compact, edge)) =
+        read(h, |f| (f.look.clone(), f.mode_at(dir.as_deref()), f.compact_bar(), f.appbar))
+    else {
         return (scale(h, 80), scale(h, 32));
     };
     if compact {
