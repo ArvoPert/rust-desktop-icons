@@ -24,9 +24,6 @@ pub(super) fn files(h: HWND, paths: Vec<PathBuf>, pt: (i32, i32)) {
     let dir = store::tab_dir(&tab);
     let is = |q: Option<&Path>, d: &Path| q.is_some_and(|q| shell::same_path(q, d));
     if header.is_none() && !paths.is_empty() && paths.iter().all(|p| is(p.parent(), &dir) || tab.pinned(p)) {
-        if super::browse::current(h).is_some() {
-            return;
-        }
         return arrange::move_within(h, &paths, pt);
     }
     let Some(fence) = fence_of(h).map(|f| f.id) else { return };

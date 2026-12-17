@@ -79,6 +79,9 @@ pub(super) fn move_within(h: HWND, moved: &[PathBuf], pt: (i32, i32)) {
     if let Some((target, pos, cols)) = super::items::free_cell_at(h, pt) {
         return place_free(h, moved, target, (pos, cols));
     }
+    if super::browse::current(h).is_some() {
+        return;
+    }
     let before = super::items::item_at(h, pt);
     let Some(all) = names(h) else { return };
     let moved: Vec<String> = moved.iter().map(|p| store::name(p)).collect();

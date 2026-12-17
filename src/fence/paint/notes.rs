@@ -1,5 +1,5 @@
 use super::super::note::{self, Body, ToolFonts};
-use crate::{app::{View, with}, layered::Frame};
+use crate::{app::View, layered::Frame};
 
 type Rect = (i32, i32, i32, i32);
 
@@ -7,7 +7,7 @@ pub(super) fn notes(
     frame: &mut Frame,
     b: &Body,
     v: &View,
-    (fg, shade, ink): (u32, (u32, u8), u32),
+    (fg, shade, ink, opacity): (u32, (u32, u8), u32, u32),
     (head, rows): (Rect, (i32, i32)),
     tools: Option<&ToolFonts>,
     s: &impl Fn(i32) -> i32,
@@ -28,7 +28,6 @@ pub(super) fn notes(
     note::caret(&mut frame.canvas(), b, v.scroll, n, fg, rows);
     if let Some(t) = tools.filter(|_| head.3 > head.1) {
         frame.unclip();
-        let opacity = with(|a| a.fence_of(v.hwnd).map(|f| f.look.percent())).flatten().unwrap_or(100);
         note::toolbar(frame, head, &note::tool_state(n, b, note::opened_pick(v.hwnd), opacity), t, (fg, shade, ink), s);
     }
 }

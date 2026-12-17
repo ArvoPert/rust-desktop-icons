@@ -174,7 +174,7 @@ pub(super) fn compose(h: HWND, f: &domain::Fence, ((w, ht), opened): Sizes, open
             frame.layers_with(l, lfg, lshade, all);
         }
         if let Some(b) = note.as_ref().filter(|_| !mask.names) {
-            super::notes(&mut frame, b, v, (lfg, lshade, ink), (head, (ry0, ry1)), tools.as_ref(), &s);
+            super::notes(&mut frame, b, v, (lfg, lshade, ink, f.look.percent()), (head, (ry0, ry1)), tools.as_ref(), &s);
         }
         v.labels = labels.filter(|_| v.inside || v.filter.is_some() || v.note.is_some());
         let field = super::super::filter::field(h, v, empty);

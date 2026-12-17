@@ -105,10 +105,8 @@ fn placed(w: i32, s: &impl Fn(i32) -> i32) -> (Vec<(Tool, Rect)>, i32) {
 
 pub(in crate::fence) fn height(h: HWND, w: i32, palette: bool) -> i32 {
     let s = |v| scale(h, v);
-    s(ROW) * (placed(w, &s).1 + palette as i32)
+    s(ROW) * (placed(w, &s).1 + if palette { 2 } else { 0 })
 }
-
-const SLIDER: i32 = 110;
 
 pub(in crate::fence) fn tools(w: i32, palette: bool, s: &impl Fn(i32) -> i32) -> Vec<(Tool, Rect)> {
     let (mut out, rows) = placed(w, s);
@@ -118,9 +116,9 @@ pub(in crate::fence) fn tools(w: i32, palette: bool, s: &impl Fn(i32) -> i32) ->
             let x = s(10) + i as i32 * (d + s(10));
             out.push((Tool::Swatch(c), (x, y, x + d, y + d)));
         }
-        let x0 = s(10) + PALETTE.len() as i32 * (d + s(10)) + s(6);
-        let x1 = (x0 + s(SLIDER)).min(w - s(10)).max(x0 + s(48));
-        out.push((Tool::Opacity, (x0, y, x1, y + d)));
+        let sy = (rows + 1) * s(ROW) + (s(ROW) - s(SWATCH)) / 2;
+        let (x0, x1) = (s(10), w - s(10));
+        out.push((Tool::Opacity, (x0, sy, x1.max(x0 + s(48)), sy + d)));
     }
     out
 }
