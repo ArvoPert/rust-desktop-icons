@@ -117,6 +117,10 @@ fn tool(h: HWND, t: toolbar::Tool, r: toolbar::Rect, was: Option<pick::Kind>, x:
         slide_opacity(h, x, r);
         return;
     }
+    if t == toolbar::Tool::Roll {
+        crate::undo::step(|| super::super::peek::toggle(h));
+        return;
+    }
     let edited = note(h, |n| match t {
         toolbar::Tool::Flag(f) => n.ed.toggle(f),
         toolbar::Tool::Block(b) => n.ed.set_block(b),
@@ -128,7 +132,7 @@ fn tool(h: HWND, t: toolbar::Tool, r: toolbar::Rect, was: Option<pick::Kind>, x:
             n.palette = true;
             n.ed.color(c)
         }
-        toolbar::Tool::Box(_) | toolbar::Tool::Opacity => false,
+        toolbar::Tool::Box(_) | toolbar::Tool::Opacity | toolbar::Tool::Roll => false,
     });
     changed(h, edited == Some(true));
 }

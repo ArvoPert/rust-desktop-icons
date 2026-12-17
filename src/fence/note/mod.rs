@@ -48,9 +48,9 @@ pub(super) fn values(n: &Note, b: &Body) -> (Option<String>, Option<u8>) {
     (font, size)
 }
 
-pub(super) fn tool_state(n: &Note, b: &Body, open: Option<pick::Kind>, opacity: u32) -> ToolState {
+pub(super) fn tool_state(n: &Note, b: &Body, open: Option<pick::Kind>, (opacity, rolled): (u32, bool)) -> ToolState {
     let (font, size) = values(n, b);
-    ToolState { style: n.ed.style(), block: n.ed.block(), palette: n.palette, opacity, font, size, open, hot: n.hot }
+    ToolState { style: n.ed.style(), block: n.ed.block(), palette: n.palette, opacity, rolled, font, size, open, hot: n.hot }
 }
 
 fn wake(h: HWND) {

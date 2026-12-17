@@ -7,7 +7,7 @@ pub(super) fn notes(
     frame: &mut Frame,
     b: &Body,
     v: &View,
-    (fg, shade, ink, opacity): (u32, (u32, u8), u32, u32),
+    (fg, shade, ink, opacity, rolled): (u32, (u32, u8), u32, u32, bool),
     (head, rows): (Rect, (i32, i32)),
     tools: Option<&ToolFonts>,
     s: &impl Fn(i32) -> i32,
@@ -28,6 +28,6 @@ pub(super) fn notes(
     note::caret(&mut frame.canvas(), b, v.scroll, n, fg, rows);
     if let Some(t) = tools.filter(|_| head.3 > head.1) {
         frame.unclip();
-        note::toolbar(frame, head, &note::tool_state(n, b, note::opened_pick(v.hwnd), opacity), t, (fg, shade, ink), s);
+        note::toolbar(frame, head, &note::tool_state(n, b, note::opened_pick(v.hwnd), (opacity, rolled)), t, (fg, shade, ink), s);
     }
 }
