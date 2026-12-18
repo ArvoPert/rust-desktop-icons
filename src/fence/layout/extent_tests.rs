@@ -162,3 +162,24 @@ fn vertical_auto_height_follows_icon_size_instead_of_the_manual_minimum() {
         }
     });
 }
+
+#[test]
+fn rolled_cover_is_only_the_bar_not_the_open_body() {
+    let window = window();
+    let h = window.0;
+    let mut f = Fence::new(1, "Rolled", (200, 200, scale(h, 400), scale(h, 300)), Look::default());
+    f.rolled = true;
+    with_test_fence(h, f, vec![item(0)], || {
+        let f = fence_of(h).unwrap();
+        let open = layout::footprint(h).unwrap();
+        let cover = layout::cover(h).unwrap();
+        assert_eq!((open.right - open.left, open.bottom - open.top), layout::open_size(h, &f));
+        assert_eq!((cover.right - cover.left, cover.bottom - cover.top), layout::size(h, &f));
+        assert!(cover.bottom - cover.top < open.bottom - open.top);
+        assert_eq!(cover.bottom - cover.top, layout::bar(h));
+        let mid = (open.left + open.right) / 2;
+        let body = (open.top + open.bottom) / 2;
+        assert!(body >= cover.bottom || body < cover.top);
+        assert!(mid >= cover.left && mid < cover.right);
+    });
+}

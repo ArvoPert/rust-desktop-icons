@@ -97,7 +97,7 @@ pub fn uncover(paths: &[PathBuf]) -> bool {
     let Some(d) = Desk::open() else {
         return false;
     };
-    d.uncover(paths, &fence::footprints())
+    d.uncover(paths, &fence::covers())
 }
 
 pub fn run(tray: bool, all: bool) {

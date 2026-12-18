@@ -67,7 +67,7 @@ pub use owner::{ADOPT, adopt, bind as bind_owner};
 pub use paint::render;
 pub use tabs::bind;
 pub use wallpaper::changed as wallpaper_changed;
-pub use window::{create, footprints, raise};
+pub use window::{covers, create, footprints, raise};
 use window::{stays_on_top, top};
 
 pub const CLASS: PCWSTR = w!("RustDesktopIcons.Fence");

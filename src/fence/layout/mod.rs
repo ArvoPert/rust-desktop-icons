@@ -221,6 +221,12 @@ pub(super) fn footprint(h: HWND) -> Option<RECT> {
     Some(RECT { left: x, top: y, right: x + w, bottom: y + ht })
 }
 
+pub(super) fn cover(h: HWND) -> Option<RECT> {
+    let f = fence_of(h)?;
+    let (x, y, w, ht) = area(h, &f, size(h, &f));
+    Some(RECT { left: x, top: y, right: x + w, bottom: y + ht })
+}
+
 pub(super) fn crop(h: HWND, open: (i32, i32), size: (i32, i32)) -> (i32, i32) {
     if side(h).far() { (open.0 - size.0, open.1 - size.1) } else { (0, 0) }
 }
