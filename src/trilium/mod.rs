@@ -77,12 +77,36 @@ pub fn tick() {
 
 pub fn connect(h: HWND, tab: u64) {
     let old = with(|a| a.cfg.fences.iter().flat_map(|f| &f.tabs).find(|t| t.id == tab)?.trilium.clone()).flatten();
-    match credentials::ask(h, old.as_ref().map_or("", |b| b.note_id.as_str())) {
+    if msgbox(
+        Some(h),
+        "Enter the Trilium server HTTPS address in the next field, then press Enter.\nExample: https://notes.example.com\n\nPress Escape to cancel.",
+        MB_OKCANCEL | MB_ICONINFORMATION,
+        false,
+    ) != IDOK
+    {
+        return;
+    }
+    let initial = old.as_ref().map_or_else(String::new, |b| b.server.clone());
+    crate::prompt::ask_any(&initial, move |input| {
+        let server = match client::server_url(&input) {
+            Ok(server) => server,
+            Err(e) => return error(h, &e),
+        };
+        let exists = with(|a| a.cfg.fences.iter().flat_map(|f| &f.tabs).any(|t| t.id == tab && t.note.is_some())).unwrap_or(false);
+        if !exists {
+            return;
+        }
+        finish_connect(h, tab, server, old.as_ref().map_or("", |b| b.note_id.as_str()));
+    });
+}
+
+fn finish_connect(h: HWND, tab: u64, server: String, initial_id: &str) {
+    match credentials::ask(h, &server, initial_id) {
         Ok(Some(note_id)) => {
             EPOCH.fetch_add(1, Ordering::AcqRel);
             app::edit(|a| {
                 if let Some(t) = a.cfg.fences.iter_mut().flat_map(|f| &mut f.tabs).find(|t| t.id == tab && t.note.is_some()) {
-                    t.trilium = Some(Binding { note_id, ..Binding::default() });
+                    t.trilium = Some(Binding { note_id, server, ..Binding::default() });
                 }
             });
             tick();

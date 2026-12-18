@@ -4,6 +4,7 @@ use serde::{Deserialize, Serialize};
 #[serde(default)]
 pub struct Binding {
     pub note_id: String,
+    pub server: String,
     pub base: Option<Base>,
     pub paused: bool,
 }
@@ -44,6 +45,13 @@ pub fn plan(base: Option<&Base>, local: &str, remote: &str, hash: &str) -> Plan 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn old_bindings_load_without_a_server_and_require_reconnection() {
+        let binding: Binding = serde_json::from_str(r#"{"note_id":"abc","paused":false}"#).unwrap();
+        assert!(binding.server.is_empty());
+        assert_eq!(binding.note_id, "abc");
+    }
 
     #[test]
     fn sync_never_guesses_when_both_sides_change() {

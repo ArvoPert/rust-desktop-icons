@@ -28,7 +28,7 @@ impl Block {
 }
 
 impl Line {
-    fn markup(&self, n: usize) -> String {
+    pub(crate) fn markup(&self, n: usize) -> String {
         let mut body = String::new();
         let mut cur = Style::default();
         for (&c, &s) in self.text.iter().zip(&self.styles) {

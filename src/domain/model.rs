@@ -11,7 +11,7 @@ use super::{
     system::Sys,
 };
 use serde::{Deserialize, Serialize};
-use std::path::PathBuf;
+use std::{collections::BTreeMap, path::{Path, PathBuf}};
 
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
 pub enum AppBarEdge {
@@ -51,6 +51,8 @@ pub struct Tab {
     pub desc: bool,
     #[serde(skip_serializing_if = "Option::is_none", deserialize_with = "compat::or_default")]
     pub view: Option<Mode>,
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub folder_views: BTreeMap<String, Mode>,
     #[serde(skip_serializing_if = "Option::is_none", deserialize_with = "compat::some_known")]
     pub columns: Option<Vec<Column>>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -61,6 +63,8 @@ pub struct Tab {
     pub free: bool,
     #[serde(skip_serializing_if = "Vec::is_empty", deserialize_with = "compat::known")]
     pub slots: Vec<Slot>,
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub folder_slots: BTreeMap<String, Vec<Slot>>,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -70,9 +74,89 @@ pub struct Slot {
     pub row: u16,
 }
 
+impl Slot {
+    pub fn rename(slots: &mut [Slot], from: &str, to: &str) {
+        if from.eq_ignore_ascii_case(to) {
+            return;
+        }
+        for s in slots.iter_mut().filter(|s| s.name.eq_ignore_ascii_case(from)) {
+            s.name = to.to_string();
+        }
+    }
+
+    /// When a folder listing replaces one name with another (create then rename, or
+    /// Explorer rename), keep the cell. Returns true if slots changed.
+    pub fn reconcile(slots: &mut Vec<Slot>, before: &[String], after: &[String]) -> bool {
+        let has = |list: &[String], n: &str| list.iter().any(|m| m.eq_ignore_ascii_case(n));
+        let gone: Vec<&str> = before.iter().map(String::as_str).filter(|n| !has(after, n)).collect();
+        let came: Vec<&str> = after.iter().map(String::as_str).filter(|n| !has(before, n)).collect();
+        if gone.len() == 1 && came.len() == 1 {
+            let (from, to) = (gone[0], came[0]);
+            if slots.iter().any(|s| s.name.eq_ignore_ascii_case(from)) {
+                Self::rename(slots, from, to);
+                return true;
+            }
+        }
+        let n = slots.len();
+        slots.retain(|s| has(after, &s.name));
+        slots.len() != n
+    }
+}
+
+fn view_key(p: &Path) -> String {
+    p.to_string_lossy().to_lowercase()
+}
+
 impl Tab {
     pub fn mode(&self, list: bool) -> Mode {
         self.view.unwrap_or(if list { Mode::List } else { Mode::Icons })
+    }
+
+    pub fn mode_at(&self, dir: Option<&Path>, list: bool) -> Mode {
+        match dir {
+            Some(p) => self.folder_views.get(&view_key(p)).copied().unwrap_or_else(|| self.mode(list)),
+            None => self.mode(list),
+        }
+    }
+
+    pub fn set_view_at(&mut self, dir: Option<&Path>, mode: Mode) {
+        match dir {
+            Some(p) => {
+                self.folder_views.insert(view_key(p), mode);
+            }
+            None => self.view = Some(mode),
+        }
+    }
+
+    pub fn slots_at(&self, dir: Option<&Path>) -> &[Slot] {
+        match dir {
+            Some(p) => self.folder_slots.get(&view_key(p)).map_or(&[], Vec::as_slice),
+            None => &self.slots,
+        }
+    }
+
+    pub fn set_slots_at(&mut self, dir: Option<&Path>, slots: Vec<Slot>) {
+        match dir {
+            Some(p) => {
+                if slots.is_empty() {
+                    self.folder_slots.remove(&view_key(p));
+                } else {
+                    self.folder_slots.insert(view_key(p), slots);
+                }
+            }
+            None => self.slots = slots,
+        }
+    }
+
+    pub fn rename_slot_at(&mut self, dir: Option<&Path>, from: &str, to: &str) {
+        match dir {
+            Some(p) => {
+                if let Some(slots) = self.folder_slots.get_mut(&view_key(p)) {
+                    Slot::rename(slots, from, to);
+                }
+            }
+            None => Slot::rename(&mut self.slots, from, to),
+        }
     }
 
     pub fn columns(&self) -> Vec<Column> {
@@ -179,7 +263,8 @@ impl Fence {
     }
 
     pub fn new(id: u64, title: &str, (x, y, w, h): (i32, i32, i32, i32), look: Look) -> Self {
-        let tabs = vec![Tab { id, title: title.into(), ..Tab::default() }];
+        let view = Some(if look.list { Mode::List } else { Mode::Icons });
+        let tabs = vec![Tab { id, title: title.into(), view, ..Tab::default() }];
         Self { id, x, y, w, h, look, tabs, custom: Some(vec![]), ..Self::default() }
     }
 
@@ -189,6 +274,10 @@ impl Fence {
 
     pub fn mode(&self) -> Mode {
         self.active().mode(self.look.list)
+    }
+
+    pub fn mode_at(&self, dir: Option<&Path>) -> Mode {
+        self.active().mode_at(dir, self.look.list)
     }
 
     pub fn auto_height(&self) -> bool {
@@ -264,6 +353,18 @@ mod tests {
         assert_eq!((t.mode(false), t.mode(true), t.columns()), (Mode::Icons, Mode::List, columns::defaults()));
         let t = Tab { view: Some(Mode::Details), columns: Some(vec![]), ..Tab::default() };
         assert_eq!((t.mode(true), t.columns()), (Mode::Details, vec![]));
+        let mut t = Tab { view: Some(Mode::Icons), ..Tab::default() };
+        t.set_view_at(Some(Path::new(r"C:\Docs")), Mode::Details);
+        assert_eq!(t.mode_at(Some(Path::new(r"c:\docs")), false), Mode::Details);
+        assert_eq!(t.mode_at(None, false), Mode::Icons);
+        assert_eq!(t.mode_at(Some(Path::new(r"C:\Other")), false), Mode::Icons);
+        let round: Tab = serde_json::from_str(&serde_json::to_string(&t).unwrap()).unwrap();
+        assert_eq!(round.folder_views.get(r"c:\docs"), Some(&Mode::Details));
+        t.set_slots_at(Some(Path::new(r"C:\Docs")), vec![Slot { name: "a.txt".into(), col: 2, row: 1 }]);
+        assert_eq!(t.slots_at(Some(Path::new(r"c:\docs")))[0].col, 2);
+        assert!(t.slots_at(None).is_empty());
+        t.rename_slot_at(Some(Path::new(r"C:\Docs")), "a.txt", "b.txt");
+        assert_eq!(t.slots_at(Some(Path::new(r"c:\docs")))[0].name, "b.txt");
         let json = r#"{"id":1,"view":"Gallery","columns":[{"col":"Size","w":90},{"col":"Rating","w":50},{"col":"Size","w":3}]}"#;
         let f: Fence = serde_json::from_str(&format!(r#"{{"id":1,"tabs":[{json}]}}"#)).unwrap();
         let t = &f.sanitized().tabs[0];
@@ -305,5 +406,20 @@ mod tests {
         assert_eq!((f.x, f.y, f.w, f.h), (20_000, -20_000, 301, Fence::MIN.1));
         let f: Fence = serde_json::from_str(r#"{"id":1,"tabs":[{"id":1}]}"#).unwrap();
         assert_eq!((f.x, f.y, f.w, f.h), (100, 100, 360, 240));
+    }
+
+    #[test]
+    fn slot_reconcile_keeps_cell_across_create_then_rename() {
+        let mut slots = vec![
+            Slot { name: "a.txt".into(), col: 0, row: 0 },
+            Slot { name: "New Text Document.txt".into(), col: 2, row: 1 },
+        ];
+        let before = ["a.txt", "New Text Document.txt"].map(String::from);
+        let after = ["a.txt", "notes.txt"].map(String::from);
+        assert!(Slot::reconcile(&mut slots, &before, &after));
+        assert_eq!(slots.iter().find(|s| s.name == "notes.txt").map(|s| (s.col, s.row)), Some((2, 1)));
+        assert!(slots.iter().all(|s| !s.name.eq_ignore_ascii_case("New Text Document.txt")));
+        let cells = crate::domain::grid::place(3, &[Some((0, 0)), Some((2, 1))]);
+        assert_eq!(cells, vec![(0, 0), (2, 1)]);
     }
 }

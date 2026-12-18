@@ -17,8 +17,8 @@ use windows::Win32::{
 
 enum Act {
     Finish,
-    Copy(String),
-    Cut(String),
+    Copy,
+    Cut,
     Paste,
     Changed(bool),
 }
@@ -76,8 +76,8 @@ fn act(h: HWND, k: VIRTUAL_KEY, (ctrl, shift): (bool, bool)) -> Option<Act> {
                 e.select_all();
                 false
             }
-            VK_C if ctrl => return Some(Act::Copy(e.selected())),
-            VK_X if ctrl => return Some(Act::Cut(e.selected())),
+            VK_C if ctrl => return Some(Act::Copy),
+            VK_X if ctrl => return Some(Act::Cut),
             VK_V if ctrl => return Some(Act::Paste),
             VK_Y if ctrl => e.redo(),
             VK_Z if ctrl && shift => e.redo(),
@@ -106,19 +106,29 @@ pub(in crate::fence) fn key(h: HWND, vk: u16) -> bool {
         return false;
     }
     match act(h, k, (ctrl, key_down(VK_SHIFT))) {
-        Some(Act::Finish) => finish(h),
-        Some(Act::Copy(t)) => {
-            copy(h, &t);
+        Some(Act::Finish) => {
+            finish(h);
+            if super::active(h) {
+                super::begin(h);
+            }
         }
-        Some(Act::Cut(t)) => {
-            if copy(h, &t) && note(h, |n| n.ed.cut()) == Some(true) {
+        Some(Act::Copy) => {
+            copy(h);
+        }
+        Some(Act::Cut) => {
+            if copy(h) && note(h, |n| n.ed.cut()) == Some(true) {
                 changed(h, true);
             }
         }
         Some(Act::Paste) => {
-            if let Some(t) = clip::text(h)
-                && fit(note(h, |n| n.ed.insert(&t)) == Some(true))
-            {
+            let rich = clip::note(h);
+            let plain = rich.is_none().then(|| clip::text(h)).flatten();
+            let ok = match (rich, plain) {
+                (Some(m), _) => note(h, |n| n.ed.insert_markup(&m)) == Some(true),
+                (_, Some(t)) => note(h, |n| n.ed.insert(&t)) == Some(true),
+                _ => false,
+            };
+            if fit(ok) {
                 changed(h, true);
             }
         }
@@ -128,9 +138,19 @@ pub(in crate::fence) fn key(h: HWND, vk: u16) -> bool {
     true
 }
 
-fn copy(h: HWND, t: &str) -> bool {
-    let ok = !t.is_empty() && clip::set_text(h, t);
-    if !t.is_empty() && !ok {
+fn copy(h: HWND) -> bool {
+    let Some((plain, markup)) = with(|a| {
+        let n = a.view(h)?.note.as_ref()?;
+        Some((n.ed.selected(), n.ed.selected_markup()))
+    })
+    .flatten() else {
+        return false;
+    };
+    if plain.is_empty() {
+        return false;
+    }
+    let ok = clip::set_note(h, &plain, &markup) || clip::set_text(h, &plain);
+    if !ok {
         report::alert(T::ErrClipboard, "");
     }
     ok

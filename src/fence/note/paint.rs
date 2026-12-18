@@ -1,7 +1,7 @@
 use super::shape::Body;
 use crate::{
     app::Note,
-    domain::note::Block,
+    domain::note::{Block, Style, links},
     layered::{ACCENT, Frame, glyph},
     render::{Canvas, flat, premul},
 };
@@ -11,6 +11,12 @@ use windows::Win32::{
 };
 
 type Rect = (i32, i32, i32, i32);
+
+pub(in crate::fence) const LINK: u32 = 0x00_DA_69_09;
+
+fn ink(st: Style, linked: bool) -> Option<u32> {
+    st.color.or(linked.then_some(LINK))
+}
 
 fn moved(b: &Body, scroll: i32, (x0, y0, x1, y1): Rect) -> Rect {
     let (ox, oy) = (b.origin.0, b.origin.1 - scroll);
@@ -24,10 +30,23 @@ fn rect((x0, y0, x1, y1): Rect) -> RECT {
 pub(in crate::fence) fn text(frame: &Frame, b: &Body, scroll: i32, color: Option<u32>, s: &impl Fn(i32) -> i32) {
     for r in b.layout.rows.iter().filter(|r| r.y - scroll < frame.h && r.y + r.h - scroll > -b.origin.1) {
         let l = &b.doc.lines[r.line];
-        for (a, z, st) in l.runs(r.start, r.end).into_iter().filter(|run| run.2.color == color) {
-            let (x, y) = (r.x + r.xs[a - r.start], r.y + r.base - b.ascent(l, st));
-            let mut t = b.wide(l, (a, z));
-            frame.text_w(b.font(l, st), &mut t, &mut rect(moved(b, scroll, (x, y, x + 100_000, r.y + r.h))), DT_SINGLELINE | DT_NOCLIP);
+        let urls = links::spans(&l.text);
+        let linked = |i: usize| urls.iter().any(|(a, z, _)| (*a..*z).contains(&i));
+        for (a, z, st) in l.runs(r.start, r.end) {
+            let mut i = a;
+            while i < z {
+                let on = linked(i);
+                let mut j = i + 1;
+                while j < z && linked(j) == on {
+                    j += 1;
+                }
+                if ink(st, on) == color {
+                    let (x, y) = (r.x + r.xs[i - r.start], r.y + r.base - b.ascent(l, st));
+                    let mut t = b.wide(l, (i, j));
+                    frame.text_w(b.font(l, st), &mut t, &mut rect(moved(b, scroll, (x, y, x + 100_000, r.y + r.h))), DT_SINGLELINE | DT_NOCLIP);
+                }
+                i = j;
+            }
         }
         if color.is_some() || r.start != 0 {
             continue;
@@ -50,6 +69,12 @@ pub(in crate::fence) fn colors(b: &Body) -> Vec<u32> {
         if !out.contains(&c) {
             out.push(c);
         }
+    }
+    let auto_link = b.doc.lines.iter().any(|l| {
+        links::spans(&l.text).iter().any(|(a, z, _)| (*a..*z).any(|i| l.styles.get(i).is_none_or(|s| s.color.is_none())))
+    });
+    if auto_link && !out.contains(&LINK) {
+        out.push(LINK);
     }
     out
 }

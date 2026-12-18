@@ -167,13 +167,41 @@ pub(super) fn receive(h: HWND, lp: LPARAM) {
     .unwrap_or_default();
     let Some(active) = read(h, |f| f.active().id) else { return };
     let changed = with(|a| {
-        let v = a.view(h)?;
         let mut changed = false;
         for (id, g, (items, missing)) in results {
-            if !v.gens.iter().any(|&(t, cur)| t == id && cur == g) {
+            let live = a.view(h)?.gens.iter().any(|&(t, cur)| t == id && cur == g);
+            if !live {
                 continue;
             }
             if id == active {
+                let (skip, before, dir) = {
+                    let v = a.view(h)?;
+                    if v.edit.is_some() {
+                        (true, Vec::new(), None)
+                    } else {
+                        (false, v.items.iter().map(|i| store::name(&i.path)).collect(), v.browse.last().cloned())
+                    }
+                };
+                if skip {
+                    continue;
+                }
+                let after: Vec<String> = items.iter().map(|i| store::name(&i.path)).collect();
+                let saved = a.fence_of(h).is_some_and(|f| {
+                    let t = f.active_mut();
+                    let mut dirty = false;
+                    if t.free {
+                        let mut slots = t.slots_at(dir.as_deref()).to_vec();
+                        if crate::domain::Slot::reconcile(&mut slots, &before, &after) {
+                            t.set_slots_at(dir.as_deref(), slots);
+                            dirty = true;
+                        }
+                    }
+                    dirty | crate::domain::order::reconcile(&mut t.order, &before, &after)
+                });
+                if saved {
+                    a.save();
+                }
+                let v = a.view(h)?;
                 changed |= std::mem::replace(&mut v.missing, missing) != missing;
                 if missing {
                     let _ = unsafe { SetTimer(Some(h), super::MISSING, super::MISSING_MS, None) };
@@ -185,7 +213,7 @@ pub(super) fn receive(h: HWND, lp: LPARAM) {
                 changed |= v.items != items || v.shown != key;
                 v.shown = key;
                 super::filter::show(v, items);
-            } else {
+            } else if let Some(v) = a.view(h) {
                 v.cache.retain(|(t, _)| *t != id);
                 v.cache.push((id, bare(items)));
             }

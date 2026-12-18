@@ -41,6 +41,7 @@ pub(super) fn render_at(h: HWND, pos: (i32, i32), size: (i32, i32)) -> bool {
     let opened = layout::open_size(h, &f);
     let Some((frame, alpha)) = draw_fence(h, &f, (size, opened), (false, pos)) else { return false };
     frame.present(h, pos, alpha);
+    super::edit::follow(h);
     let open = view(h, |v| v.unroll == 1.) == Some(true);
     if open && opened == size {
         store(h, Some(frame));

@@ -22,6 +22,16 @@ fn swatch(c: &mut Canvas, (x1, cy): (i32, i32), col: Option<u32>, s: &impl Fn(i3
     c.rrect(sw, s(6) as f32, flat(premul(chrome::palette().ink, 80)), clip, true);
 }
 
+fn slider(c: &mut Canvas, (x0, x1, cy): (i32, i32, i32), pct: u32, s: &impl Fn(i32) -> i32, clip: (i32, i32)) {
+    let track = (x0, cy - s(3), x1, cy + s(3));
+    c.rrect(track, s(3) as f32, flat(premul(chrome::palette().track, 255)), clip, false);
+    let t = ((pct.saturating_sub(10)) as f32 / 90.).clamp(0., 1.);
+    let kx = x0 + ((x1 - x0) as f32 * t) as i32;
+    c.rrect((x0, cy - s(3), kx, cy + s(3)), s(3) as f32, flat(premul(ACCENT, 255)), clip, false);
+    c.rrect((kx - s(7), cy - s(7), kx + s(7), cy + s(7)), s(7) as f32, flat(premul(WHITE, 255)), clip, false);
+    c.rrect((kx - s(7), cy - s(7), kx + s(7), cy + s(7)), s(7) as f32, flat(premul(chrome::palette().ink, 60)), clip, true);
+}
+
 pub(super) fn render(h: HWND) {
     let s = |v| scale(h, v);
     let close = popup::close_rect(h);
@@ -70,6 +80,10 @@ pub(super) fn render(h: HWND) {
                     frame.text(normal, &r.label, RECT { right: mid, ..line }, left);
                     frame.text(normal, &format!("{v}   ›"), RECT { left: mid, ..line }, right);
                 }
+                rows::Ctl::Slider(pct) => {
+                    frame.text(normal, &r.label, RECT { right: mid - s(8), ..line }, left);
+                    frame.text(normal, &format!("{pct}%"), RECT { left: mid - s(8), right: mid + s(28), ..line }, left);
+                }
                 _ => frame.text(normal, &r.label, RECT { right: x_end - s(56), ..line }, left),
             }
         }
@@ -102,6 +116,7 @@ pub(super) fn render(h: HWND) {
             match &r.ctl {
                 rows::Ctl::Toggle(on) => toggle(&mut c, at, *on, &s, body),
                 rows::Ctl::Swatch(col) => swatch(&mut c, at, *col, &s, body),
+                rows::Ctl::Slider(pct) => slider(&mut c, (mid + s(32), x_end, y + hh / 2), *pct, &s, body),
                 _ => {}
             }
         }
@@ -112,7 +127,7 @@ pub(super) fn render(h: HWND) {
         frame.clear_mask();
         for (r, &(y, hh)) in rows.iter().zip(&layout).filter(|(r, _)| !r.desc.is_empty()) {
             let right = match r.ctl {
-                rows::Ctl::Toggle(_) | rows::Ctl::Swatch(_) => x_end - s(56),
+                rows::Ctl::Toggle(_) | rows::Ctl::Swatch(_) | rows::Ctl::Slider(_) => x_end - s(56),
                 _ => x_end,
             };
             let bottom = y + hh - s(5) - if r.reset.is_some() { s(rows::RESET_LINE) } else { 0 };

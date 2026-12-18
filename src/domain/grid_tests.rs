@@ -124,6 +124,8 @@ fn hits_and_bands_stop_at_cell_edges() {
 fn free_grid_keeps_gaps_and_fills_unplaced_items() {
     let cells = place(3, &[Some((1, 0)), None, Some((2, 1)), Some((1, 0)), Some((5, 0)), None]);
     assert_eq!(cells, vec![(1, 0), (0, 0), (2, 1), (2, 0), (0, 1), (1, 1)]);
+    assert_eq!(place(3, &[Some((2, 1))]), vec![(2, 1)]);
+    assert_eq!(place(3, &[None]), vec![(0, 0)]);
     let f = Flow { w: 250, cell: 80, cw: 80, n: 3, align: Align::Center, slots: Some(vec![(1, 0), (0, 2), (2, 2)].into()) };
     assert_eq!((f.origin(0), f.origin(1)), ((80, 0), (0, 160)));
     assert_eq!((f.index_at((90, 10)), f.index_at((10, 10)), f.index_at((170, 170))), (Some(0), None, Some(2)));

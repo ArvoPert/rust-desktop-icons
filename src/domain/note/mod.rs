@@ -3,6 +3,7 @@ use super::{Config, Tab};
 mod doc;
 mod edit;
 pub mod fonts;
+pub mod links;
 pub mod sync;
 mod wrap;
 
@@ -77,6 +78,7 @@ mod tests {
     fn note_links_survive_restart_but_never_turn_file_tabs_into_remote_notes() {
         let binding = sync::Binding {
             note_id: "abc123".into(),
+            server: "https://notes.example.com".into(),
             base: Some(sync::Base { local: "**saved**".into(), remote_hash: "remote-version".into() }),
             paused: true,
         };

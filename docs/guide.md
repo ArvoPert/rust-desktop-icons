@@ -12,14 +12,14 @@ and **Appearance → Reset to default** makes it follow Settings again.
 | Portal fence (shows a folder) | Tray icon → **New portal fence…**, or right-click the desktop → **Create an RDI portal fence…**; if the folder goes missing, the fence says **Folder unavailable** and reloads once it is back |
 | Rename | Right-click the title |
 | Move / resize | Drag the title bar (on a fence without a title area, touch its top edge to show it) / an edge; fences snap to each other and to whole rows of icons (hold **Alt** to move freely) |
-| Roll up / down | Double-click the title bar: a rolled fence shows only its title and opens on hover |
+| Roll up / down | Double-click the title bar, use the ▲/▼ button on the title bar, or right-click → **Roll up / down**: a rolled fence shows only its title and opens on hover |
 | Vertical fence | Right-click → **Behavior** → **Vertical title**, then park it on a screen edge |
 | Automatic height | Settings → Behavior, or right-click → **Behavior** → **Automatic height**: the fence grows and shrinks with its icons; drag its side edges to set the width. With a vertical title, both width and height fit the icons and their labels, without a fixed minimum height; long titles end with an ellipsis instead of increasing the height. The manually set width is the maximum before icons wrap onto another row. Disable this option to keep a fixed size. |
 | Reserve a screen edge | Move the fence to the intended monitor, then right-click → **Behavior → Reserve screen edge (AppBar)** and choose a side. Unless compact, the fence keeps its length, while Windows reserves a strip across that whole monitor edge for maximized windows. Select **None** to release it. Hidden fences release their strip; full-screen apps may cover the bar. |
 | Quick launch bar | In the same AppBar menu, enable **Hide title bar**, **Compact icons**, and optionally **Open with one click**. Compact bars have one row at the top/bottom or one column at the left/right. Their length automatically fits the icons, up to the available screen edge; use the mouse wheel when items overflow. Icon spacing scales with icon size, with a small inset at the start and a little space above the icons. The inset is relative to the fence, not the Windows Start button. Icon size includes 12, 14, 16 and 20 px. With the title hidden, Shift+right-click or right-click an icon → **Fence menu…** to change settings; hold Alt and drag to move the bar. Ctrl+Tab switches tabs. Note tabs temporarily use their normal layout. |
-| Note | Tray icon → **New note**, or right-click a fence → **Tabs → New note tab**: the fence holds text instead of icons; click it to write right in the fence, with a toolbar for bold, italic, underline, titles, bullet and numbered lists, tasks (click a box to check it), text colors, and font and size boxes like a word processor (with a selection they change that text, otherwise the whole note); **Escape** or a click elsewhere saves |
+| Note | Tray icon → **New note**, or right-click a fence → **Tabs → New note tab**: the fence holds text instead of icons; the formatting toolbar (color swatches, then a full-width opacity slider with a roll-up ▲/▼ at the end of that row) stays visible while the note tab is open; links render blue (a manual color still wins); **Ctrl+C** / **Ctrl+V** keep bold, color and other markup inside notes; click a link to open it in the browser (**Ctrl+click** places the caret on the URL to edit it); **Escape** or **Ctrl+Enter** saves |
 | Notes without icons | Tray icon → **New note** creates an independent note-only window; no icon fence is needed. Add more **New note tab** tabs to that window as needed. The default note font is Arial; explicitly chosen fonts are kept. |
-| Trilium notes | On a note tab, right-click → **Tabs → Trilium: connect existing note...**. The server is `https://tr.serpa.ee`. In the Windows credential dialog, enter the Trilium **note ID** as the user name and an **ETAPI token** as the password, not your Trilium login password. The token is stored in Windows Credential Manager, not in the settings or exports. See the details below before linking an existing note. |
+| Trilium notes | On a note tab, right-click → **Tabs → Trilium: connect existing note...**. Enter the server's HTTPS address, then enter the Trilium **note ID** as the user name and an **ETAPI token** as the password, not your Trilium login password. The token is stored in Windows Credential Manager, not in the settings or exports. See the details below before linking an existing note. |
 | Tabs | Right-click → **Tabs**; **Ctrl+Tab** switches; **Filter files…** turns a portal tab into `*.pdf; *.jpg` only |
 | Duplicate | Right-click → **Duplicate**: same look, size and tabs, without the files |
 | Group fences | Right-click → **Behavior** → **Group with**: they move together |
@@ -38,8 +38,8 @@ and **Appearance → Reset to default** makes it follow Settings again.
 | Undo | **Ctrl+Z**, or **Undo** at the top of a fence's or the tray icon's menu (last 20 actions) |
 | Icon size | **Ctrl + mouse wheel** over a fence |
 | Sort | Right-click → **Sort by** (name, type, dates, size or your own order) |
-| Free placement | Icons view: Right-click → **Sort by** → **Free placement (drag to any cell)**, then drag an icon to any cell, leaving empty cells where you like (e.g. 1 icon in the first row, 3 in the second). Dropping on an occupied cell swaps the two icons; positions are saved per tab |
-| Views | Right-click → **View** → Icons, List, Details, Tiles or Content (per tab); in Details, click a column title to sort, drag its edge to resize |
+| Free placement | Icons view: Right-click → **Sort by** → **Free placement (drag to any cell)**, then drag an icon to any cell, leaving empty cells where you like (e.g. 1 icon in the first row, 3 in the second). Works at the fence root and inside folders opened in the fence; positions are saved per location and kept after rename |
+| Views | Right-click → **View** → Icons, List, Details, Tiles or Content (per tab, and per folder opened inside the fence); going back restores that level’s view; Settings → **List view by default** only affects new tabs; in Details, click a column title to sort, drag its edge to resize |
 | System icons | Right-click → **System icons** (Recycle Bin, This PC, Network…) |
 
 ## Look
@@ -48,9 +48,10 @@ and **Appearance → Reset to default** makes it follow Settings again.
 | --- | --- |
 | Theme | Settings → Default appearance → **Theme**: Default or **Glass** (frosted glass); per fence: right-click → **Appearance** → **Theme** |
 | Dark / light | Settings → Default appearance → **Mode**: Dark, Light or Automatic (follows Windows) |
-| Color, opacity (10 to 100 %), corners | Settings → Default appearance, or right-click → **Appearance**; **Color from the wallpaper** picks it for you |
+| Color, opacity (10 to 100 %), corners | Settings → Default appearance: Color and Tint, then the opacity slider; or right-click → **Appearance**; **Alt + mouse wheel** over a fence also steps opacity; **Color from the wallpaper** picks it for you |
 | Names, spacing, alignment | Settings → Icons, or right-click → **Appearance** |
 | Title bar | Settings → **Title bar** (alignment, size, color, show on hover, **No title area**: the icons start at the top edge, touch it to show the bar) |
+| Title bar thickness | Right-click → **Appearance → Title bar → Bar thickness**: 100%, 75%, 50%, 25%, or 10%, per fence. This changes the bar thickness, not its length; the title text scales to fit and may be difficult to read at the smallest sizes. |
 | Thumbnails | Pictures, videos and PDFs show a preview; turn off in Settings → Icons |
 
 ## Find and hide
@@ -91,17 +92,25 @@ only their desktop icons are hidden. Turning it on or off moves the existing fil
 
 ## Trilium synchronization
 
-This custom build connects to `https://tr.serpa.ee` using TriliumNext ETAPI.
+This custom build connects to a user-specified HTTPS server using TriliumNext ETAPI.
 Create a token in Trilium **Options → ETAPI** and copy the ID of an existing
 unprotected text note. Do not use the Trilium login password in the connection dialog.
 The token remains in this Windows user's Credential Manager and is not included in exports.
-Its entry is named `RustDesktopIcons/Trilium/tr.serpa.ee`; it can be removed there.
+Each server has its own entry named `RustDesktopIcons/Trilium/` followed by a hash of
+the server address. The server address and note ID are included in exported settings;
+the token is not. Entries can be removed in Windows Credential Manager.
 
 Create a separate note window with **New note** from the tray, then choose
-**Tabs → Trilium: connect existing note...**. In the credential dialog,
+**Tabs → Trilium: connect existing note...**. Enter the server's base HTTPS address
+(for example `https://notes.example.com`) and press Enter. In the credential dialog,
 **User name** means the Trilium note ID and **Password** means the ETAPI token.
 An empty desktop note imports the Trilium content. If both already contain different
 content, a dialog asks which version to use; Cancel pauses the link.
+To change the address, choose **Trilium: connect existing note...** again and enter the
+new server address and its token. Existing links created by older builds must be
+connected again because their server address was not stored in the settings. Their
+old credential is not deleted automatically. Changing the server starts a new
+comparison; if both notes differ, you choose which version to keep.
 
 Synchronization runs every 15 seconds while the app is running. Local edits are
 saved after a short idle period. Remote changes are applied after editing finishes,

@@ -55,6 +55,9 @@ pub fn zone((w, h): (i32, i32), (x, y): (i32, i32), border: i32, title: i32, rol
             Caption
         };
     }
+    if title > 0 && title <= border && (0..title).contains(&y) && !l && !r {
+        return Caption;
+    }
     match (l, r, y < border, y >= h - border) {
         (true, _, true, _) => TopLeft,
         (_, true, true, _) => TopRight,
@@ -110,5 +113,16 @@ mod tests {
         assert_eq!((z(199, 0), z(0, 99), z(5, 94), z(194, 5)), (Zone::TopRight, Zone::BottomLeft, Zone::BottomLeft, Zone::TopRight));
         assert_eq!((z(100, 27), z(100, 28)), (Zone::Caption, Zone::Client));
         assert_eq!(zone((200, 100), (0, 50), 6, 28, true), Zone::Left);
+    }
+
+    #[test]
+    fn a_thin_title_remains_draggable_without_losing_side_resize_handles() {
+        for title in [3, 6] {
+            assert_eq!(zone((200, 100), (100, 1), 6, title, false), Zone::Caption);
+            assert_eq!(zone((200, 100), (0, 1), 6, title, false), Zone::TopLeft);
+            assert_ne!(zone((200, 100), (100, title), 6, title, false), Zone::Caption);
+        }
+        assert_eq!(zone((200, 100), (100, 1), 6, 0, false), Zone::Top);
+        assert_eq!(zone((200, 100), (100, 1), 6, 7, false), Zone::Top);
     }
 }

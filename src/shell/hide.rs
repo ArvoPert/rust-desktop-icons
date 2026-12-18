@@ -103,9 +103,19 @@ impl Desk {
     }
 
     fn place(&self, items: &[&Entry], pts: &[POINT]) {
+        if items.is_empty() || items.len() != pts.len() {
+            return;
+        }
+        if let Ok(view) = self.0.cast::<IShellFolderView>() {
+            for (e, p) in items.iter().zip(pts) {
+                let _ = unsafe { view.SetItemPos(e.pidl, p) };
+            }
+            return;
+        }
         let pidls: Vec<*const ITEMIDLIST> = items.iter().map(|e| e.pidl as *const _).collect();
-        let flags = (SVSI_POSITIONITEM.0 | SVSI_DESELECT.0) as u32;
+        let flags = (SVSI_SELECT.0 | SVSI_DESELECTOTHERS.0 | SVSI_POSITIONITEM.0) as u32;
         let _ = unsafe { self.0.SelectAndPositionItems(pidls.len() as u32, pidls.as_ptr(), Some(pts.as_ptr()), flags) };
+        let _ = unsafe { self.0.SelectAndPositionItems(pidls.len() as u32, pidls.as_ptr(), None, SVSI_DESELECT.0 as u32) };
     }
 
     fn spacing(&self) -> POINT {
@@ -149,12 +159,24 @@ impl Desk {
             .any(|e| covered(&[(e.pos.x, e.pos.y, e.pos.x + cell.x, e.pos.y + cell.y)], p, (1, 1)))
     }
 
-    pub fn uncover(&self, paths: &[PathBuf], fences: &[RECT]) {
+    fn editing() -> bool {
+        let Some(lv) = listview() else { return false };
+        unsafe { FindWindowExW(Some(lv), None, w!("Edit"), None) }.is_ok()
+    }
+
+    pub fn uncover(&self, paths: &[PathBuf], fences: &[RECT]) -> bool {
         if self.flags().is_some_and(|f| f & FWF_AUTOARRANGE.0 as u32 != 0) {
-            return;
+            return true;
         }
-        let Some((o, walls)) = Self::walls(fences) else { return };
+        if Self::editing() {
+            return false;
+        }
+        let Some((o, walls)) = Self::walls(fences) else { return false };
         let (entries, cell) = (self.entries(), self.spacing());
+        let selected = |e: &Entry| unsafe { self.0.GetSelectionState(e.pidl) }.is_ok_and(|s| s & SVSI_SELECT.0 as u32 != 0);
+        if entries.iter().any(selected) {
+            return false;
+        }
         let size = (cell.x, cell.y);
         let mut taken: Vec<(i32, i32)> = entries.iter().filter(|e| !away(e.pos)).map(|e| (e.pos.x, e.pos.y)).collect();
         let wanted = keys(paths);
@@ -167,6 +189,7 @@ impl Desk {
                 self.place(&[e], &[POINT { x: p.0, y: p.1 }]);
             }
         }
+        true
     }
 
     pub fn sync(&self, keep: &[PathBuf], prev: Option<(i32, i32)>, fences: &[RECT]) -> Option<((i32, i32), RECT)> {

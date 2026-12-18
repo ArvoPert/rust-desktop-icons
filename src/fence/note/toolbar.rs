@@ -2,7 +2,7 @@ use super::pick::Kind;
 use crate::{
     app::App,
     domain::note::{Block, Flag, Style},
-    layered::{ACCENT, Frame, glyph},
+    layered::{ACCENT, WHITE, Frame, glyph},
     render::{blend, flat, premul},
     win::scale,
 };
@@ -26,6 +26,8 @@ pub(in crate::fence) enum Tool {
     Block(Block),
     Color,
     Swatch(Option<u32>),
+    Opacity,
+    Roll,
 }
 
 pub(in crate::fence) const PALETTE: [Option<u32>; 8] =
@@ -43,6 +45,8 @@ pub(in crate::fence) struct State {
     pub style: Style,
     pub block: Block,
     pub palette: bool,
+    pub opacity: u32,
+    pub rolled: bool,
     pub font: Option<String>,
     pub size: Option<u8>,
     pub open: Option<Kind>,
@@ -103,7 +107,7 @@ fn placed(w: i32, s: &impl Fn(i32) -> i32) -> (Vec<(Tool, Rect)>, i32) {
 
 pub(in crate::fence) fn height(h: HWND, w: i32, palette: bool) -> i32 {
     let s = |v| scale(h, v);
-    s(ROW) * (placed(w, &s).1 + palette as i32)
+    s(ROW) * (placed(w, &s).1 + if palette { 2 } else { 0 })
 }
 
 pub(in crate::fence) fn tools(w: i32, palette: bool, s: &impl Fn(i32) -> i32) -> Vec<(Tool, Rect)> {
@@ -114,6 +118,14 @@ pub(in crate::fence) fn tools(w: i32, palette: bool, s: &impl Fn(i32) -> i32) ->
             let x = s(10) + i as i32 * (d + s(10));
             out.push((Tool::Swatch(c), (x, y, x + d, y + d)));
         }
+        let sy = (rows + 1) * s(ROW) + (s(ROW) - s(SWATCH)) / 2;
+        let roll = s(BUTTON);
+        let gap = s(8);
+        let x0 = s(10);
+        let x1 = (w - s(10) - roll - gap).max(x0 + s(48));
+        out.push((Tool::Opacity, (x0, sy, x1, sy + d)));
+        let ry = sy + (d - roll) / 2;
+        out.push((Tool::Roll, (x1 + gap, ry, x1 + gap + roll, ry + roll)));
     }
     out
 }
@@ -134,6 +146,7 @@ fn on(t: Tool, st: &State) -> bool {
         Tool::Block(b) => st.block.kind() == b.kind(),
         Tool::Color => st.palette,
         Tool::Swatch(c) => st.style.color == c,
+        Tool::Opacity | Tool::Roll => false,
     }
 }
 
@@ -149,8 +162,26 @@ fn label(t: Tool, f: &Fonts) -> Option<(HFONT, String)> {
         Tool::Block(_) => (f.glyphs, glyph::TASKS.into()),
         Tool::Color => (f.bold, "A".into()),
         Tool::Swatch(None) => (f.plain, "A".into()),
-        Tool::Swatch(Some(_)) | Tool::Box(_) => return None,
+        Tool::Swatch(Some(_)) | Tool::Box(_) | Tool::Opacity | Tool::Roll => return None,
     })
+}
+
+fn opacity_slider(tb: &mut Frame, r: Rect, pct: u32, ink: u32, s: &impl Fn(i32) -> i32) {
+    let (x0, x1, cy) = (r.0, r.2, (r.1 + r.3) / 2);
+    let clip = (0, tb.h);
+    let track = (x0, cy - s(3), x1, cy + s(3));
+    tb.canvas().rrect(track, s(3) as f32, flat(premul(ink, 40)), clip, false);
+    let t = ((pct.saturating_sub(10)) as f32 / 90.).clamp(0., 1.);
+    let kx = x0 + ((x1 - x0) as f32 * t) as i32;
+    tb.canvas().rrect((x0, cy - s(3), kx, cy + s(3)), s(3) as f32, flat(premul(ACCENT, 255)), clip, false);
+    tb.canvas().rrect((kx - s(6), cy - s(6), kx + s(6), cy + s(6)), s(6) as f32, flat(premul(WHITE, 255)), clip, false);
+    tb.canvas().rrect((kx - s(6), cy - s(6), kx + s(6), cy + s(6)), s(6) as f32, flat(premul(ink, 70)), clip, true);
+}
+
+pub(in crate::fence) fn opacity_at(x: i32, r: Rect) -> u32 {
+    let t = ((x - r.0) as f32 / (r.2 - r.0).max(1) as f32).clamp(0., 1.);
+    let raw = 10. + t * 90.;
+    crate::domain::Look::PERCENTS.into_iter().min_by_key(|p| (*p as i32 - raw as i32).unsigned_abs()).unwrap_or(50)
 }
 
 fn boxed(tb: &Frame, r: Rect, text: &str, f: &Fonts, s: &impl Fn(i32) -> i32) {
@@ -198,6 +229,15 @@ pub(in crate::fence) fn paint(
                     Kind::Size => st.size.map(|p| p.to_string()).unwrap_or_default(),
                 };
                 boxed(&tb, r, &text, fonts, s);
+            }
+            Tool::Opacity => opacity_slider(&mut tb, r, st.opacity, ink, s),
+            Tool::Roll => {
+                if st.hot == Some(i) {
+                    tb.canvas().rrect(r, rad, flat(premul(ink, 22)), (0, ht), false);
+                }
+                let g = if st.rolled { glyph::DOWN } else { glyph::UP };
+                let area = RECT { left: r.0, top: r.1, right: r.2, bottom: r.3 };
+                tb.text(fonts.glyphs, &g.to_string(), area, DT_CENTER | DT_VCENTER | DT_SINGLELINE);
             }
             _ if on(t, st) => tb.canvas().rrect(r, rad, flat(premul(ink, 44)), (0, ht), false),
             _ if st.hot == Some(i) => tb.canvas().rrect(r, rad, flat(premul(ink, 22)), (0, ht), false),

@@ -18,6 +18,7 @@ pub enum Field {
     Browse,
     TitleAlign,
     TitleSize,
+    BarThickness,
     BarColor,
     BarHover,
     Wallpaper,
@@ -30,7 +31,7 @@ pub enum Field {
 }
 
 impl Field {
-    pub const ALL: [Field; 23] = [
+    pub const ALL: [Field; 24] = [
         Field::Color,
         Field::Alpha,
         Field::Icon,
@@ -45,6 +46,7 @@ impl Field {
         Field::Browse,
         Field::TitleAlign,
         Field::TitleSize,
+        Field::BarThickness,
         Field::BarColor,
         Field::BarHover,
         Field::Wallpaper,
@@ -72,6 +74,7 @@ impl Field {
             Field::Browse => to.browse = from.browse,
             Field::TitleAlign => to.title_align = from.title_align,
             Field::TitleSize => to.title_size = from.title_size,
+            Field::BarThickness => to.bar_thickness = from.bar_thickness,
             Field::BarColor => to.bar_color = from.bar_color,
             Field::BarHover => to.bar_hover = from.bar_hover,
             Field::Wallpaper => to.wallpaper = from.wallpaper,
@@ -184,6 +187,7 @@ mod tests {
             browse: false,
             title_align: Align::Right,
             title_size: LabelSize::Small,
+            bar_thickness: crate::domain::BarThickness::Half,
             bar_color: Some(0xCD),
             bar_hover: true,
             wallpaper: true,

@@ -69,11 +69,7 @@ fn perform(h: HWND, act: rows::Act) {
                 restyle(|l| l.color = c);
             }
         }
-        Opacity => {
-            if let Some(p) = pick(h, &Look::PERCENTS, l.percent(), Look::label) {
-                restyle(|l| l.alpha = Look::alpha_for(p));
-            }
-        }
+        Opacity => {}
         IconSize => {
             if let Some(px) = pick(h, &icons::SIZES, l.icon, icons::label) {
                 restyle(|l| l.icon = px);
@@ -88,7 +84,18 @@ fn perform(h: HWND, act: rows::Act) {
         Chameleon => restyle(|l| l.chameleon ^= true),
         Home => restyle(|l| l.home ^= true),
         List => {
-            restyle(|l| l.list ^= true);
+            // Flip only the default for new tabs; existing panes keep their pinned view.
+            change(|c| {
+                for f in &mut c.fences {
+                    let list = f.look.list;
+                    for t in f.tabs.iter_mut().filter(|t| t.view.is_none() && t.note.is_none()) {
+                        t.view = Some(t.mode(list));
+                    }
+                }
+                c.look.list ^= true;
+                c.inherit();
+            });
+            crate::fence::restyle_all();
             crate::fence::reload_all();
         }
         Labels => restyle(|l| l.labels ^= true),

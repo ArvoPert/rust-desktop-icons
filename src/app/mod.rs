@@ -15,7 +15,7 @@ use crate::{
     win::*,
 };
 pub use fences::{duplicate, new_fence, new_note, new_portal, rebuild, recover, register_verb};
-use std::{cell::RefCell, collections::HashSet, path::PathBuf};
+use std::{cell::RefCell, collections::HashSet};
 pub use view::{Filter, Item, Note, Rename, View};
 use windows::{
     Win32::{
@@ -33,7 +33,7 @@ pub struct App {
     fonts: Vec<((u16, i32, u32, u32), HFONT)>,
     glyphs: Vec<(char, HBITMAP)>,
     pub taskbar: u32,
-    pub seen: Option<HashSet<PathBuf>>,
+    pub seen: Option<HashSet<String>>,
     pub desk: Vec<shell::Watch>,
     pub panel: Option<settings::Panel>,
     pub dialog: Option<crate::dialog::Dialog>,

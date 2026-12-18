@@ -1,7 +1,7 @@
 use super::rows::{Act, Ctl, ITEM, Row, adapt_label, header, note, row, speed_label, total};
 use crate::{
     app::App,
-    domain::{Look, hotkey::Slot, icons},
+    domain::{hotkey::Slot, icons},
     i18n::{self, T},
     layered::glyph as g,
     prefs,
@@ -67,10 +67,10 @@ pub fn build(a: &App, page: usize) -> Vec<Row> {
             row(a.t(T::Style), Ctl::Value(a.t(i18n::style(l.glass)).into()), Act::Glass, g::TINT).about(a.t(T::DStyle)),
             row(a.t(T::Theme), Ctl::Value(a.t(i18n::theme(c.theme)).into()), Act::Theme, g::COLOR).about(a.t(T::DTheme)),
             row(a.t(T::Color), Ctl::Swatch(Some(l.color)), Act::Color, g::COLOR).about(a.t(T::DColor)),
-            row(a.t(T::Wallpaper), Ctl::Toggle(l.wallpaper), Act::Wallpaper, g::PICTURE).about(a.t(T::DWallpaper)),
-            row(a.t(T::Opacity), Ctl::Value(Look::label(l.percent())), Act::Opacity, g::OPACITY).about(a.t(T::DOpacity)),
-            row(a.t(T::Corners), Ctl::Value(l.corner.label(a.t(T::CornerSquare))), Act::Corners, g::CORNER).about(a.t(T::DCorners)),
             row(a.t(T::Tint), Ctl::Swatch(l.tint), Act::Tint, g::TINT).about(a.t(T::DTint)),
+            row(a.t(T::Opacity), Ctl::Slider(l.percent()), Act::Opacity, g::OPACITY).about(a.t(T::DOpacity)),
+            row(a.t(T::Wallpaper), Ctl::Toggle(l.wallpaper), Act::Wallpaper, g::PICTURE).about(a.t(T::DWallpaper)),
+            row(a.t(T::Corners), Ctl::Value(l.corner.label(a.t(T::CornerSquare))), Act::Corners, g::CORNER).about(a.t(T::DCorners)),
             row(a.t(T::ApplyAll), Ctl::Button, Act::ApplyAll, g::CHECK).about(a.t(T::DApplyAll)),
         ],
         1 => vec![
@@ -142,7 +142,7 @@ pub fn tallest(a: &App) -> i32 {
 mod tests {
     use super::*;
     use crate::domain::{
-        Config, Fence, Tab,
+        Config, Fence, Look, Tab,
         matching::{Expire, NameRule},
     };
 

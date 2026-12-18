@@ -42,6 +42,7 @@ pub(super) fn compose(h: HWND, f: &domain::Fence, ((w, ht), opened): Sizes, open
         let titles = spans.iter().map(|sp| a.t(crate::i18n::column(sp.0)).to_string()).collect();
         let header = columns::Header { spans: &spans, sort, titles };
         let (ft, fi, glyphs, empty) = (title_font(a, h), label_font(a, h), a.icon_font(s(13)), a.t(crate::i18n::T::FilterHint));
+        let bar_glyphs = a.icon_font(f.look.bar_thickness.scale(s(13)).max(1));
         let fq = bar_font(a, h, FW_NORMAL.0);
         let (unavailable, hint) = (a.t(crate::i18n::T::FolderUnavailable).to_owned(), a.t(crate::i18n::T::NoteHint).to_owned());
         let peeking = crate::visibility::peeking();
@@ -61,9 +62,19 @@ pub(super) fn compose(h: HWND, f: &domain::Fence, ((w, ht), opened): Sizes, open
             None => grid::max_scroll(flow.span_n(), shape.span(gw), view_h, cell, tail),
         };
         v.scroll = v.scroll.clamp(0, max);
+        let edit_path = v.edit.as_ref().and_then(|(_, t)| match t {
+            crate::app::Rename::Item(p) => Some(p.as_path()),
+            _ => None,
+        });
         let cells: Vec<(usize, i32, i32)> = (0..if rolled { 0 } else { v.items.len() })
-            .map(|i| (i, flow.origin(i)))
-            .map(|(i, (x, y))| (i, g.cell((x, y - v.scroll), (shape.w, shape.h))))
+            .map(|i| {
+                let (x, y) = match (edit_path, v.edit_pos) {
+                    (Some(p), Some(pos)) if p == v.items[i].path.as_path() => pos,
+                    _ => flow.origin(i),
+                };
+                (i, x, y)
+            })
+            .map(|(i, x, y)| (i, g.cell((x, y - v.scroll), (shape.w, shape.h))))
             .map(|(i, (x, y))| (i, x, y))
             .filter(|&(_, x, y)| y + shape.h > ry0 && y < ry1 && x + shape.w > rx0 && x < rx1)
             .collect();
@@ -72,12 +83,17 @@ pub(super) fn compose(h: HWND, f: &domain::Fence, ((w, ht), opened): Sizes, open
         let blank = note.as_ref().is_some_and(|b| b.doc.is_empty() && !b.editing);
         let gone = (v.missing && v.items.is_empty() && !rolled).then(|| unavailable.encode_utf16().collect::<Vec<u16>>());
         let gone = gone.or_else(|| blank.then(|| hint.encode_utf16().collect()));
-        let extra = (mask.names, shape.mode, &spans, sort, gone.is_some(), rows, note.as_ref().map(|b| (&b.doc, v.scroll)));
+        let edit_at = edit_path.and_then(|p| v.items.iter().position(|it| it.path.as_path() == p));
+        let edit_name = edit_at.map(|i| crate::store::name(&v.items[i].path));
+        let extra = (mask.names, shape.mode, &spans, sort, gone.is_some(), rows, note.as_ref().map(|b| (&b.doc, v.scroll)), edit_name.as_deref());
         let key = (named && (!mask.names || g.head > 0) || gone.is_some() || note.is_some())
             .then(|| labels_key(&cells, v, ((w, ht, cell, icon, s(100), fi.0 as isize), (bx0, by0, bx1, by1)), extra));
         let cached = key.and_then(|k| v.labels.take().filter(|l| l.key == k));
         let mut dims = vec![];
         for &(i, x, y) in cells.iter().filter(|_| key.is_some() && cached.is_none() && !mask.names) {
+            if edit_at == Some(i) {
+                continue;
+            }
             frame.text_w(fi, &mut v.items[i].name, &mut cell::label_at((x, y), shape, icon, s), shape.flags());
             for (mut t, mut r, flags) in detail::lines(&v.items[i], (x, y), shape, icon, (&spans, &pre), s) {
                 frame.text_w(fi, &mut t, &mut r, flags);
@@ -173,7 +189,7 @@ pub(super) fn compose(h: HWND, f: &domain::Fence, ((w, ht), opened): Sizes, open
             frame.layers_with(l, lfg, lshade, all);
         }
         if let Some(b) = note.as_ref().filter(|_| !mask.names) {
-            super::notes(&mut frame, b, v, (lfg, lshade, ink), (head, (ry0, ry1)), tools.as_ref(), &s);
+            super::notes(&mut frame, b, v, (lfg, lshade, ink, f.look.percent(), f.rolled), (head, (ry0, ry1)), tools.as_ref(), &s);
         }
         v.labels = labels.filter(|_| v.inside || v.filter.is_some() || v.note.is_some());
         let field = super::super::filter::field(h, v, empty);
@@ -195,7 +211,7 @@ pub(super) fn compose(h: HWND, f: &domain::Fence, ((w, ht), opened): Sizes, open
             });
             let (hf, hint) = (hidden.as_ref().unwrap_or(f), hint.filter(|_| !mask.titles));
             let tabs = (!rolled).then_some(f.tab);
-            header::paint(&mut frame, &g, (ft, fq, glyphs, loupe), (hf, hint.as_deref()), tabs, field.as_ref(), s);
+            header::paint(&mut frame, &g, (ft, fq, bar_glyphs, loupe), (hf, hint.as_deref()), tabs, field.as_ref(), s);
         }
         let mut c = frame.canvas();
         if f.look.glass && !f.compact_bar() {

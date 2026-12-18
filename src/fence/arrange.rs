@@ -15,17 +15,18 @@ const RULE: usize = 80;
 const MODE: usize = 250;
 const FREE: usize = 290;
 
-pub(super) fn submenus(a: &mut App, m: HMENU, (t, list): (&Tab, bool)) {
+pub(super) fn submenus(a: &mut App, m: HMENU, h: HWND, (t, list): (&Tab, bool)) {
+    let view = t.mode_at(super::browse::current(h).as_deref(), list);
     let modes = menu();
     for (k, md) in Mode::ALL.iter().enumerate() {
-        item(modes, MODE + k, a.t(i18n::mode(*md)), t.mode(list) == *md);
+        item(modes, MODE + k, a.t(i18n::mode(*md)), view == *md);
     }
     a.sub(m, T::ViewMode, modes, g::VIEW);
     let sorts = menu();
     for (k, s) in Sort::ALL.iter().enumerate() {
         item(sorts, SORT + k, a.t(i18n::sort(*s)), t.sort == *s);
     }
-    if t.mode(list) == Mode::Icons {
+    if view == Mode::Icons {
         separator(sorts);
         item(sorts, FREE, "Free placement (drag to any cell)", t.free);
     }
@@ -57,7 +58,8 @@ fn set_order(h: HWND, sort: Sort, order: Option<Vec<String>>) {
 pub(super) fn handle(h: HWND, id: usize) -> bool {
     match id {
         k if (MODE..MODE + Mode::ALL.len()).contains(&k) => {
-            update(h, |f| f.active_mut().view = Some(Mode::ALL[k - MODE]));
+            let dir = super::browse::current(h);
+            update(h, |f| f.active_mut().set_view_at(dir.as_deref(), Mode::ALL[k - MODE]));
             reload(h);
         }
         k if (SORT..SORT + Sort::ALL.len()).contains(&k) => set_order(h, Sort::ALL[k - SORT], names(h)),
@@ -77,6 +79,9 @@ pub(super) fn move_within(h: HWND, moved: &[PathBuf], pt: (i32, i32)) {
     if let Some((target, pos, cols)) = super::items::free_cell_at(h, pt) {
         return place_free(h, moved, target, (pos, cols));
     }
+    if super::browse::current(h).is_some() {
+        return;
+    }
     let before = super::items::item_at(h, pt);
     let Some(all) = names(h) else { return };
     let moved: Vec<String> = moved.iter().map(|p| store::name(p)).collect();
@@ -89,18 +94,25 @@ fn place_free(h: HWND, moved: &[PathBuf], target: (i32, i32), (pos, cols): (Vec<
     if shown.len() != pos.len() {
         return;
     }
+    let dir = super::browse::current(h);
     let names: Vec<String> = shown.iter().map(|p| store::name(p)).collect();
     let picked: Vec<usize> =
         moved.iter().map(|m| store::name(m)).filter_map(|m| names.iter().position(|n| n.eq_ignore_ascii_case(&m))).collect();
     let cells = grid::drop_at(&pos, &picked, target, cols);
     update(h, |f| {
         let t = f.active_mut();
-        t.slots.retain(|s| !names.iter().any(|n| n.eq_ignore_ascii_case(&s.name)));
-        t.slots.extend(names.iter().zip(&cells).map(|(n, &(c, r))| Slot {
+        let mut slots: Vec<Slot> = t
+            .slots_at(dir.as_deref())
+            .iter()
+            .filter(|s| !names.iter().any(|n| n.eq_ignore_ascii_case(&s.name)))
+            .cloned()
+            .collect();
+        slots.extend(names.iter().zip(&cells).map(|(n, &(c, r))| Slot {
             name: n.clone(),
             col: c.clamp(0, u16::MAX as i32) as u16,
             row: r.clamp(0, u16::MAX as i32) as u16,
         }));
+        t.set_slots_at(dir.as_deref(), slots);
     });
     super::layout::apply(h);
     super::render(h);

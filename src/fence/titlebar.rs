@@ -1,7 +1,7 @@
 use super::{actions, update};
 use crate::{
     app::App,
-    domain::{Fence, grid::Align, icons::LabelSize, inherit::Field},
+    domain::{BarThickness, Fence, grid::Align, icons::LabelSize, inherit::Field},
     i18n::{self, T},
     layered::glyph as g,
     win::*,
@@ -14,6 +14,7 @@ const AUTO: usize = 206;
 const COLOR: usize = 207;
 const HOVER: usize = 208;
 const BORDERLESS: usize = 216;
+const THICKNESS: usize = 300;
 
 pub(super) fn submenu(a: &mut App, m: HMENU, f: &Fence) {
     let (bar, align, size, color) = (menu(), menu(), menu(), menu());
@@ -27,6 +28,11 @@ pub(super) fn submenu(a: &mut App, m: HMENU, f: &Fence) {
     item(color, COLOR, a.t(T::Color), f.look.bar_color.is_some());
     a.sub(bar, T::TitleAlign, align, g::ALIGN);
     a.sub(bar, T::TitleSize, size, g::FONT);
+    let thickness = menu();
+    for (k, value) in BarThickness::ALL.iter().enumerate() {
+        item(thickness, THICKNESS + k, &format!("{}%", value.percent()), f.look.bar_thickness == *value);
+    }
+    crate::win::submenu(bar, "Bar thickness", thickness);
     a.sub(bar, T::BarColor, color, g::COLOR);
     a.entry(bar, HOVER, T::BarHover, f.look.bar_hover, g::HIDE);
     a.entry(bar, BORDERLESS, T::Borderless, f.look.borderless, g::FULL);
@@ -37,6 +43,9 @@ pub(super) fn handle(h: HWND, id: usize) -> bool {
     match id {
         k if (ALIGN..ALIGN + 3).contains(&k) => update(h, |f| f.set(Field::TitleAlign, |l| l.title_align = Align::ALL[k - ALIGN])),
         k if (SIZE..SIZE + 3).contains(&k) => update(h, |f| f.set(Field::TitleSize, |l| l.title_size = LabelSize::ALL[k - SIZE])),
+        k if (THICKNESS..THICKNESS + BarThickness::ALL.len()).contains(&k) => {
+            update(h, |f| f.set(Field::BarThickness, |l| l.bar_thickness = BarThickness::ALL[k - THICKNESS]))
+        }
         AUTO => update(h, |f| f.set(Field::BarColor, |l| l.bar_color = None)),
         COLOR => actions::bar_color(h),
         HOVER => update(h, |f| f.set(Field::BarHover, |l| l.bar_hover ^= true)),

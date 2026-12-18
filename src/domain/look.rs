@@ -6,6 +6,34 @@ use super::{
 use serde::{Deserialize, Serialize};
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub enum BarThickness {
+    #[default]
+    Normal,
+    ThreeQuarters,
+    Half,
+    Quarter,
+    Tenth,
+}
+
+impl BarThickness {
+    pub const ALL: [Self; 5] = [Self::Normal, Self::ThreeQuarters, Self::Half, Self::Quarter, Self::Tenth];
+
+    pub fn percent(self) -> i32 {
+        match self {
+            Self::Normal => 100,
+            Self::ThreeQuarters => 75,
+            Self::Half => 50,
+            Self::Quarter => 25,
+            Self::Tenth => 10,
+        }
+    }
+
+    pub fn scale(self, value: i32) -> i32 {
+        (value * self.percent() + 50) / 100
+    }
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Corner {
     Square,
     Small,
@@ -57,6 +85,8 @@ pub struct Look {
     pub title_align: Align,
     #[serde(deserialize_with = "compat::or_default")]
     pub title_size: LabelSize,
+    #[serde(deserialize_with = "compat::or_default")]
+    pub bar_thickness: BarThickness,
     pub bar_color: Option<u32>,
     pub bar_hover: bool,
     pub wallpaper: bool,
@@ -86,6 +116,7 @@ impl Default for Look {
             browse: true,
             title_align: Align::Center,
             title_size: LabelSize::Normal,
+            bar_thickness: BarThickness::Normal,
             bar_color: None,
             bar_hover: false,
             wallpaper: false,
@@ -129,6 +160,21 @@ impl Look {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn title_bar_thickness_scales_and_old_settings_keep_normal_size() {
+        assert_eq!(BarThickness::ALL.map(|v| v.scale(40)), [40, 30, 20, 10, 4]);
+        assert_eq!(BarThickness::ALL.map(|v| v.scale(34)), [34, 26, 17, 9, 3]);
+        let old: Look = serde_json::from_str("{}").unwrap();
+        assert_eq!(old.bar_thickness, BarThickness::Normal);
+        for thickness in BarThickness::ALL {
+            let look = Look { bar_thickness: thickness, ..old.clone() };
+            let restored: Look = serde_json::from_str(&serde_json::to_string(&look).unwrap()).unwrap();
+            assert_eq!(restored.bar_thickness, thickness);
+        }
+        let unknown: Look = serde_json::from_str(r#"{"bar_thickness":"Unknown"}"#).unwrap();
+        assert_eq!(unknown.bar_thickness, BarThickness::Normal);
+    }
 
     #[test]
     fn opacity_steps() {

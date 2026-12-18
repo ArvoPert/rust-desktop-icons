@@ -13,7 +13,10 @@ pub(super) fn current(h: HWND) -> Option<PathBuf> {
 pub(super) fn tab(h: HWND, tab: Tab) -> Tab {
     let active = read(h, |f| f.active().id == tab.id) == Some(true);
     match current(h).filter(|_| active) {
-        Some(dir) => tab.browsing(dir),
+        Some(dir) => {
+            let view = tab.folder_views.get(&dir.to_string_lossy().to_lowercase()).copied().or(tab.view);
+            Tab { view, ..tab.browsing(dir) }
+        }
         None => tab,
     }
 }

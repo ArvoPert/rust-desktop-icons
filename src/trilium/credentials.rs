@@ -1,10 +1,14 @@
 use crate::win::{until_nul, wide};
+use sha2::{Digest, Sha256};
 use windows::{
     Win32::{Foundation::*, Security::Credentials::*},
     core::{PCWSTR, PWSTR},
 };
 
-const TARGET: &str = "RustDesktopIcons/Trilium/tr.serpa.ee";
+fn target(server: &str) -> String {
+    let digest: String = Sha256::digest(server.as_bytes()).iter().map(|b| format!("{b:02x}")).collect();
+    format!("RustDesktopIcons/Trilium/{digest}")
+}
 
 pub struct Secret(pub String);
 
@@ -18,8 +22,8 @@ impl Drop for Secret {
     }
 }
 
-pub fn load() -> Result<Secret, String> {
-    let target = wide(TARGET);
+pub fn load(server: &str) -> Result<Secret, String> {
+    let target = wide(&target(server));
     let mut credential = std::ptr::null_mut();
     unsafe { CredReadW(PCWSTR(target.as_ptr()), CRED_TYPE_GENERIC, None, &mut credential) }
         .map_err(|_| "No ETAPI token in Windows Credential Manager. Use Trilium: connect again.".to_string())?;
@@ -34,8 +38,8 @@ pub fn load() -> Result<Secret, String> {
     result
 }
 
-fn save(token: &Secret) -> Result<(), String> {
-    let mut target = wide(TARGET);
+fn save(server: &str, token: &Secret) -> Result<(), String> {
+    let mut target = wide(&target(server));
     let mut user = wide("ETAPI");
     let value = CREDENTIALW {
         Type: CRED_TYPE_GENERIC,
@@ -49,12 +53,12 @@ fn save(token: &Secret) -> Result<(), String> {
     unsafe { CredWriteW(&value, 0) }.map_err(|_| "Could not save ETAPI token in Windows Credential Manager.".into())
 }
 
-pub fn ask(owner: HWND, initial_id: &str) -> Result<Option<String>, String> {
+pub fn ask(owner: HWND, server: &str, initial_id: &str) -> Result<Option<String>, String> {
     let caption = wide("Trilium - connect existing note");
-    let message = wide(
-        "Server: https://tr.serpa.ee\nUser name: Trilium note ID (not your login).\nPassword: ETAPI token from Options > ETAPI.\nThe token is saved in Windows Credential Manager.",
-    );
-    let target = wide(TARGET);
+    let message = wide(&format!(
+        "Server: {server}\nUser name: Trilium note ID (not your login).\nPassword: ETAPI token from Options > ETAPI.\nThe token is saved in Windows Credential Manager."
+    ));
+    let target = wide(&target(server));
     let info = CREDUI_INFOW {
         cbSize: size_of::<CREDUI_INFOW>() as u32,
         hwndParent: owner,
@@ -96,6 +100,17 @@ pub fn ask(owner: HWND, initial_id: &str) -> Result<Option<String>, String> {
     if token.0.is_empty() || token.0.len() > 2000 || !token.0.bytes().all(|c| c.is_ascii_graphic()) {
         return Err("Enter a valid ETAPI token in the password field.".into());
     }
-    save(&token)?;
+    save(server, &token)?;
     Ok(Some(id))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn credentials_are_scoped_to_the_server_address() {
+        assert_ne!(target("https://one.example.com"), target("https://two.example.com"));
+        assert_ne!(target("https://one.example.com"), target("https://one.example.com/trilium"));
+    }
 }

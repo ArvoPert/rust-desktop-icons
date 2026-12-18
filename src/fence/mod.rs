@@ -33,6 +33,7 @@ mod owner;
 mod pacer;
 mod paint;
 mod peek;
+mod roll;
 mod select;
 mod snap;
 mod system;
@@ -66,7 +67,7 @@ pub use owner::{ADOPT, adopt, bind as bind_owner};
 pub use paint::render;
 pub use tabs::bind;
 pub use wallpaper::changed as wallpaper_changed;
-pub use window::{create, footprints, raise};
+pub use window::{covers, create, footprints, raise};
 use window::{stays_on_top, top};
 
 pub const CLASS: PCWSTR = w!("RustDesktopIcons.Fence");
@@ -155,7 +156,7 @@ pub unsafe extern "system" fn proc(h: HWND, m: u32, wp: WPARAM, lp: LPARAM) -> L
             note::focus(h);
         }
         WM_KILLFOCUS => {
-            note::finish(h);
+            note::keep(h);
             filter::left(h);
             browse::left(h, HWND(wp.0 as _));
         }
@@ -217,7 +218,11 @@ pub unsafe extern "system" fn proc(h: HWND, m: u32, wp: WPARAM, lp: LPARAM) -> L
             return LRESULT(1);
         }
         WM_NCLBUTTONDOWN
-            if wp.0 as u32 == HTCAPTION && (filter::bar_click(h, xy(lp)) || browse::bar_click(h, xy(lp)) || tabs::click(h, xy(lp))) => {}
+            if wp.0 as u32 == HTCAPTION
+                && (filter::bar_click(h, xy(lp))
+                    || roll::bar_click(h, xy(lp))
+                    || browse::bar_click(h, xy(lp))
+                    || tabs::click(h, xy(lp))) => {}
         WM_NCLBUTTONDOWN => return snap::press(h, xy(lp), || unsafe { DefWindowProcW(h, m, wp, lp) }),
         WM_NCLBUTTONDBLCLK if wp.0 as u32 == HTCAPTION && !browse::bar_double(h, xy(lp)) => crate::undo::step(|| peek::toggle(h)),
         WM_NCMOUSEMOVE => {
@@ -262,6 +267,17 @@ pub unsafe extern "system" fn proc(h: HWND, m: u32, wp: WPARAM, lp: LPARAM) -> L
             if let Some(f) = fence_of(h) {
                 crate::undo::step(|| items::set_icon(h, icons::step(f.look.icon, wheel(wp) > 0)));
             }
+        }
+        WM_MOUSEWHEEL if key_down(windows::Win32::UI::Input::KeyboardAndMouse::VK_MENU) => {
+            crate::undo::step(|| {
+                update(h, |f| {
+                    let pct = f.look.percent();
+                    let i = crate::domain::Look::PERCENTS.iter().position(|&p| p >= pct).unwrap_or(0);
+                    let next = if wheel(wp) > 0 { i.saturating_add(1) } else { i.saturating_sub(1) };
+                    let pct = crate::domain::Look::PERCENTS[next.min(crate::domain::Look::PERCENTS.len() - 1)];
+                    f.set(crate::domain::inherit::Field::Alpha, |l| l.alpha = crate::domain::Look::alpha_for(pct));
+                });
+            });
         }
         WM_MOUSEWHEEL => {
             let step = wheel(wp) * metrics(h).0 / 120 * if layout::side(h) == crate::domain::side::Side::Bottom { -1 } else { 1 };

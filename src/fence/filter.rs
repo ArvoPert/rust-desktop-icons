@@ -90,9 +90,19 @@ pub(super) fn toggle(h: HWND) {
 pub(super) fn bar_click(h: HWND, screen: (i32, i32)) -> bool {
     let g = layout::geo_now(h);
     let single = super::browse::current(h).is_some();
-    let end = super::read(h, |f| f.active().portal.is_some().then(|| super::header::loupe_end(g.length(), f, single))).flatten();
+    let (end, roll) = super::read(h, |f| {
+        let end = f.active().portal.is_some().then(|| super::header::loupe_end(g.length(), f, single));
+        let roll = super::header::chrome_end(g.length(), g.bar, f, end.map(|_| single));
+        (end, g.length() - roll)
+    })
+    .unwrap_or((None, 0));
     let end = if active(h) { Some(g.length()) } else { end };
-    let hit = end.is_some_and(|e| g.along_bar(to_client(h, screen)).is_some_and(|a| (e - g.bar..e).contains(&a)));
+    let along = g.along_bar(to_client(h, screen));
+    let hit = end.is_some_and(|e| {
+        let right = e - roll;
+        let left = right - g.bar;
+        along.is_some_and(|a| (left..right).contains(&a))
+    });
     if hit {
         toggle(h);
     }

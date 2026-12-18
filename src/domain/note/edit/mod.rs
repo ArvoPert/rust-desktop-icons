@@ -175,6 +175,32 @@ impl Editor {
         })
     }
 
+    pub fn insert_markup(&mut self, s: &str) -> bool {
+        let raw = s.replace("\r\n", "\n").replace('\r', "\n");
+        if raw.is_empty() {
+            return false;
+        }
+        let frag = Doc::parse(&raw);
+        self.apply(false, |e| {
+            e.clear();
+            for (i, line) in frag.lines.into_iter().enumerate() {
+                if i > 0 {
+                    e.split();
+                }
+                if e.caret.col == 0 && e.line(e.caret).is_empty() {
+                    e.doc.lines[e.caret.line].block = line.block;
+                }
+                let p = e.caret;
+                let n = line.text.len();
+                let l = &mut e.doc.lines[p.line];
+                l.text.splice(p.col..p.col, line.text);
+                l.styles.splice(p.col..p.col, line.styles);
+                e.caret.col += n;
+            }
+            (e.anchor, e.pending) = (e.caret, None);
+        })
+    }
+
     pub fn enter(&mut self) -> bool {
         self.apply(false, |e| {
             e.clear();
@@ -236,6 +262,27 @@ impl Editor {
     pub fn selected(&self) -> String {
         let lines = self.parts(self.range()).into_iter().map(|(i, r)| self.doc.lines[i].text[r].iter().collect::<String>());
         lines.collect::<Vec<_>>().join("\r\n")
+    }
+
+    pub fn selected_markup(&self) -> String {
+        let (a, b) = self.range();
+        if a == b {
+            return String::new();
+        }
+        let numbers = self.doc.numbers();
+        self.parts((a, b))
+            .into_iter()
+            .map(|(i, r)| {
+                let line = &self.doc.lines[i];
+                Line {
+                    block: if r.start == 0 { line.block } else { Block::Text },
+                    text: line.text[r.clone()].to_vec(),
+                    styles: line.styles[r].to_vec(),
+                }
+                .markup(numbers[i])
+            })
+            .collect::<Vec<_>>()
+            .join("\n")
     }
 }
 

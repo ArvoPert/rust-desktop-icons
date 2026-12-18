@@ -73,6 +73,8 @@ pub enum Ctl {
     Toggle(bool),
     Value(String),
     Swatch(Option<u32>),
+    /// Horizontal percent slider; `value` is the current percent.
+    Slider(u32),
     Button,
     Note,
 }

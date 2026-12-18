@@ -13,6 +13,10 @@ pub fn footprints() -> Vec<RECT> {
     items::windows().into_iter().filter_map(layout::footprint).collect()
 }
 
+pub fn covers() -> Vec<RECT> {
+    items::windows().into_iter().filter_map(layout::cover).collect()
+}
+
 pub(super) fn top() -> bool {
     cfg!(debug_assertions) && std::env::var_os("RDI_TOP").is_some()
 }

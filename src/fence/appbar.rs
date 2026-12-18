@@ -248,7 +248,7 @@ mod tests {
             }
         }
         let class = w!("RDI.AppBarTest");
-        let wc = WNDCLASSW { lpfnWndProc: Some(proc), hInstance: crate::win::inst().into(), lpszClassName: class, ..Default::default() };
+        let wc = WNDCLASSW { lpfnWndProc: Some(proc), hInstance: crate::win::inst(), lpszClassName: class, ..Default::default() };
         assert_ne!(unsafe { RegisterClassW(&wc) }, 0);
         let h = unsafe {
             CreateWindowExW(WS_EX_TOOLWINDOW, class, w!(""), WS_POPUP, 0, 0, 200, 30, None, None, Some(crate::win::inst()), None)
