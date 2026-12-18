@@ -25,6 +25,11 @@ fn settled(p: &Path) -> bool {
     [m.modified(), m.created()].into_iter().flatten().filter_map(|t| t.elapsed().ok()).all(|age| age >= SETTLE)
 }
 
+fn remember(seen: &mut HashSet<PathBuf>, now: HashSet<PathBuf>, pending: &HashSet<PathBuf>) {
+    seen.retain(|p| p.exists());
+    seen.extend(now.into_iter().filter(|p| !pending.contains(p)));
+}
+
 fn entries(desks: &[PathBuf]) -> Option<HashSet<PathBuf>> {
     let mut all = HashSet::new();
     for d in desks {
@@ -126,7 +131,11 @@ fn sort(tray: bool, all: bool) {
         pending.extend(ready);
     }
     if let Some(now) = entries(&desks) {
-        with(|a| a.seen = Some(now.into_iter().filter(|p| !pending.contains(p)).collect()));
+        with(|a| {
+            let mut seen = a.seen.take().unwrap_or_default();
+            remember(&mut seen, now, &pending);
+            a.seen = Some(seen);
+        });
     }
     if tray && !pending.is_empty() {
         tray::timers::set(TIMER, Some(RETRY_MS));
@@ -164,6 +173,25 @@ mod tests {
         fs::write(&hidden, "h").unwrap();
         std::process::Command::new("attrib").arg("+h").arg(&hidden).status().unwrap();
         assert!(movable(&old) && !movable(&hidden) && !movable(&d.join("a.crdownload")) && !movable(&d.join(OWN_SHORTCUT)));
+        fs::remove_dir_all(d).unwrap();
+    }
+
+    #[test]
+    fn remember_keeps_omitted_existing_files() {
+        let d = std::env::temp_dir().join(format!("rdi-seen-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&d);
+        fs::create_dir_all(&d).unwrap();
+        let (orig, paste, gone) = (d.join("orig.txt"), d.join("paste.txt"), d.join("gone.txt"));
+        fs::write(&orig, "a").unwrap();
+        fs::write(&paste, "b").unwrap();
+        fs::write(&gone, "c").unwrap();
+        let mut seen = HashSet::from([orig.clone(), gone.clone()]);
+        let pending = HashSet::from([paste.clone()]);
+        fs::remove_file(&gone).unwrap();
+        remember(&mut seen, HashSet::from([paste.clone()]), &pending);
+        assert!(seen.contains(&orig), "incomplete listing must not drop the original");
+        assert!(!seen.contains(&paste), "pending paste stays fresh");
+        assert!(!seen.contains(&gone), "deleted path is forgotten");
         fs::remove_dir_all(d).unwrap();
     }
 }
