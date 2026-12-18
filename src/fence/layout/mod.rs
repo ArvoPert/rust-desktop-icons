@@ -97,10 +97,12 @@ pub(super) fn free_slots(a: &mut App, h: HWND, cols: i32) -> Option<std::sync::A
     if !free || compact || mode != crate::domain::columns::Mode::Icons {
         return None;
     }
+    let editing = a.view(h).is_some_and(|v| v.edit.is_some());
     let names: Vec<String> = a.view(h)?.items.iter().map(|it| crate::store::name(&it.path)).collect();
     let wanted: Vec<_> = names.iter().map(|n| saved.get(&n.to_lowercase()).copied()).collect();
     let cells = crate::domain::grid::place(cols, &wanted);
-    if wanted.iter().any(|w| w.is_none())
+    if !editing
+        && wanted.iter().any(|w| w.is_none())
         && let Some(t) = a.fence_of(h).map(|f| f.active_mut())
     {
         let mut slots = t.slots_at(dir.as_deref()).to_vec();

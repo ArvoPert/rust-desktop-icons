@@ -17,6 +17,23 @@ use windows::Win32::{
     },
 };
 
+fn label_rect(h: HWND, path: &PathBuf) -> Option<RECT> {
+    let s = |v| scale(h, v);
+    let icon = metrics(h).1;
+    let g = layout::geo_now(h);
+    let shape = super::shape(h, g.grid_w());
+    with(|a| {
+        let flow = layout::flow(a, h, g.grid_w(), shape)?;
+        let v = a.view(h)?;
+        let i = v.items.iter().position(|it| &it.path == path)?;
+        let (x, y) = flow.origin(i);
+        let origin = g.cell((x, y - v.scroll), (shape.w, shape.h));
+        let r = cell::label_at(origin, shape, icon, s);
+        Some(RECT { top: r.top - s(2), bottom: r.top + s(22), left: r.left - s(10), right: r.right + s(10) })
+    })
+    .flatten()
+}
+
 pub fn key(msg: &MSG) -> bool {
     let k = msg.wParam.0 as u16;
     if msg.message != WM_KEYDOWN || (k != VK_RETURN.0 && k != VK_ESCAPE.0) {
@@ -64,30 +81,31 @@ pub(super) fn item(h: HWND, path: &PathBuf) {
     if crate::domain::system::Sys::of(path).is_some() {
         return;
     }
-    let s = |v| scale(h, v);
-    let icon = metrics(h).1;
-    let g = layout::geo_now(h);
-    let shape = super::shape(h, g.grid_w());
-    let Some((text, font, origin)) = with(|a| {
+    let Some(r) = label_rect(h, path) else { return };
+    let Some((text, font)) = with(|a| {
         let font = label_font(a, h);
-        let flow = layout::flow(a, h, g.grid_w(), shape)?;
-        let v = a.view(h)?;
-        let i = v.items.iter().position(|it| &it.path == path)?;
-        let (x, y) = flow.origin(i);
-        Some((String::from_utf16_lossy(&v.items[i].name), font, g.cell((x, y - v.scroll), (shape.w, shape.h))))
+        let name = a.view(h)?.items.iter().find(|it| &it.path == path).map(|it| String::from_utf16_lossy(&it.name))?;
+        Some((name, font))
     })
     .flatten() else {
         return;
     };
-    let r = cell::label_at(origin, shape, icon, s);
-    open(
-        h,
-        RECT { top: r.top - s(2), bottom: r.top + s(22), left: r.left - s(10), right: r.right + s(10) },
-        &text,
-        font,
-        Rename::Item(path.clone()),
-        Field::Center,
-    );
+    open(h, r, &text, font, Rename::Item(path.clone()), Field::Center);
+}
+
+pub(super) fn follow(h: HWND) {
+    let Some((e, path)) = with(|a| match a.view(h)?.edit.as_ref() {
+        Some((e, Rename::Item(p))) => Some((*e, p.clone())),
+        _ => None,
+    })
+    .flatten() else {
+        return;
+    };
+    let Some(r) = label_rect(h, &path) else { return };
+    let mut p = POINT { x: r.left, y: r.top };
+    let _ = unsafe { ClientToScreen(h, &mut p) };
+    let (w, ht) = (r.right - r.left, r.bottom - r.top);
+    let _ = unsafe { SetWindowPos(e, None, p.x, p.y, w, ht, SWP_NOZORDER | SWP_NOACTIVATE | SWP_NOOWNERZORDER) };
 }
 
 pub(super) fn finish(h: HWND, commit: bool) {
@@ -119,6 +137,23 @@ fn commit_edit(h: HWND, commit: bool) {
                 match result {
                     Ok(()) => {
                         crate::undo::moved(&path, &dest);
+                        with(|a| {
+                            let v = a.view(h)?;
+                            if let Some(it) = v.items.iter_mut().find(|i| i.path == path) {
+                                it.path = dest.clone();
+                                it.name = name.encode_utf16().collect();
+                            }
+                            if let Some(f) = v.filter.as_mut()
+                                && let Some(it) = f.all.iter_mut().find(|i| i.path == path)
+                            {
+                                it.path = dest.clone();
+                                it.name = name.encode_utf16().collect();
+                            }
+                            if v.selected.remove(&path) {
+                                v.selected.insert(dest.clone());
+                            }
+                            Some(())
+                        });
                         if let Some(tab) = super::read(h, |f| f.active().id) {
                             let dir = super::browse::current(h);
                             update_tab(h, tab, |t| {

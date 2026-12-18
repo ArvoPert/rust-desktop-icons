@@ -65,6 +65,9 @@ pub(super) fn off_bar(h: HWND) {
 }
 
 pub(super) fn select(h: HWND, i: usize) {
+    if view(h, |v| v.edit.is_some()) == Some(true) {
+        super::edit::finish(h, true);
+    }
     super::note::finish(h);
     let from = fence_of(h).and_then(|f| super::anim::extent(h, &f));
     let hit = with(|a| {

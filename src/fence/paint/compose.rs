@@ -73,12 +73,20 @@ pub(super) fn compose(h: HWND, f: &domain::Fence, ((w, ht), opened): Sizes, open
         let blank = note.as_ref().is_some_and(|b| b.doc.is_empty() && !b.editing);
         let gone = (v.missing && v.items.is_empty() && !rolled).then(|| unavailable.encode_utf16().collect::<Vec<u16>>());
         let gone = gone.or_else(|| blank.then(|| hint.encode_utf16().collect()));
-        let extra = (mask.names, shape.mode, &spans, sort, gone.is_some(), rows, note.as_ref().map(|b| (&b.doc, v.scroll)));
+        let edit_at = v.edit.as_ref().and_then(|(_, t)| match t {
+            crate::app::Rename::Item(p) => v.items.iter().position(|it| &it.path == p),
+            _ => None,
+        });
+        let edit_name = edit_at.map(|i| crate::store::name(&v.items[i].path));
+        let extra = (mask.names, shape.mode, &spans, sort, gone.is_some(), rows, note.as_ref().map(|b| (&b.doc, v.scroll)), edit_name.as_deref());
         let key = (named && (!mask.names || g.head > 0) || gone.is_some() || note.is_some())
             .then(|| labels_key(&cells, v, ((w, ht, cell, icon, s(100), fi.0 as isize), (bx0, by0, bx1, by1)), extra));
         let cached = key.and_then(|k| v.labels.take().filter(|l| l.key == k));
         let mut dims = vec![];
         for &(i, x, y) in cells.iter().filter(|_| key.is_some() && cached.is_none() && !mask.names) {
+            if edit_at == Some(i) {
+                continue;
+            }
             frame.text_w(fi, &mut v.items[i].name, &mut cell::label_at((x, y), shape, icon, s), shape.flags());
             for (mut t, mut r, flags) in detail::lines(&v.items[i], (x, y), shape, icon, (&spans, &pre), s) {
                 frame.text_w(fi, &mut t, &mut r, flags);

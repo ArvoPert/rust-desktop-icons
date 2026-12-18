@@ -174,6 +174,9 @@ pub(super) fn receive(h: HWND, lp: LPARAM) {
                 continue;
             }
             if id == active {
+                if v.edit.is_some() {
+                    continue;
+                }
                 changed |= std::mem::replace(&mut v.missing, missing) != missing;
                 if missing {
                     let _ = unsafe { SetTimer(Some(h), super::MISSING, super::MISSING_MS, None) };
