@@ -25,9 +25,14 @@ fn settled(p: &Path) -> bool {
     [m.modified(), m.created()].into_iter().flatten().filter_map(|t| t.elapsed().ok()).all(|age| age >= SETTLE)
 }
 
-fn remember(seen: &mut HashSet<PathBuf>, now: HashSet<PathBuf>, pending: &HashSet<PathBuf>) {
-    seen.retain(|p| p.exists());
-    seen.extend(now.into_iter().filter(|p| !pending.contains(p)));
+fn remember(seen: &mut HashSet<String>, now: impl IntoIterator<Item = PathBuf>, pending: &HashSet<String>) {
+    seen.retain(|k| PathBuf::from(k).exists());
+    for p in now {
+        let k = key(&p);
+        if !pending.contains(&k) {
+            seen.insert(k);
+        }
+    }
 }
 
 fn entries(desks: &[PathBuf]) -> Option<HashSet<PathBuf>> {
@@ -37,6 +42,10 @@ fn entries(desks: &[PathBuf]) -> Option<HashSet<PathBuf>> {
         all.extend(list.flatten().map(|e| e.path()));
     }
     Some(all)
+}
+
+fn keys_of(paths: impl IntoIterator<Item = PathBuf>) -> HashSet<String> {
+    paths.into_iter().map(|p| key(&p)).collect()
 }
 
 fn movable(p: &Path) -> bool {
@@ -60,7 +69,7 @@ pub fn watch(tray: HWND) {
 pub fn bind(tray: HWND) {
     let desks = shell::desktops();
     let Some(desk) = desks.first() else { return report::log("auto-sort: no desktop folder") };
-    let (seen, w) = (entries(&desks), desks.iter().filter_map(|d| shell::Watch::new(tray, d, WM_DESK)).collect::<Vec<_>>());
+    let (seen, w) = (entries(&desks).map(keys_of), desks.iter().filter_map(|d| shell::Watch::new(tray, d, WM_DESK)).collect::<Vec<_>>());
     if w.is_empty() && with(|a| a.cfg.auto_sort) == Some(true) {
         report::cannot_start(T::AutoSort, &desk.display().to_string());
     }
@@ -75,7 +84,7 @@ pub fn changed() {
 }
 
 pub fn ignore(p: PathBuf) {
-    with(|a| a.seen.as_mut().map(|s| s.insert(p)));
+    with(|a| a.seen.as_mut().map(|s| s.insert(key(&p))));
 }
 
 pub fn uncover(paths: &[PathBuf]) -> bool {
@@ -107,12 +116,12 @@ fn sort(tray: bool, all: bool) {
     let Some(listed) = entries(&desks) else { return };
     let reach = |p: &Path| keep || p.parent() == user.as_deref();
     let loose: Vec<PathBuf> = listed.into_iter().filter(|p| reach(p) && movable(p) && !pinned.contains(&key(p))).collect();
-    let fresh: Vec<PathBuf> = seen.map_or(vec![], |seen| loose.iter().filter(|p| !seen.contains(*p)).cloned().collect());
+    let fresh: Vec<PathBuf> = seen.map_or(vec![], |seen| loose.iter().filter(|p| !seen.contains(&key(p))).cloned().collect());
     if all || cfg.auto_sort {
         let known = games::Known::new();
         for p in if all { loose } else { fresh.clone() } {
             if !all && !settled(&p) {
-                pending.insert(p);
+                pending.insert(key(&p));
                 continue;
             }
             let kinds = games::kinds(&p, &known);
@@ -126,9 +135,9 @@ fn sort(tray: bool, all: bool) {
     }
     let left: Vec<PathBuf> = fresh.into_iter().filter(|p| p.exists() && with(|a| a.cfg.is_pinned(p)) == Some(false)).collect();
     let (ready, wait): (Vec<_>, Vec<_>) = left.into_iter().partition(|p| settled(p));
-    pending.extend(wait);
+    pending.extend(wait.iter().map(|p| key(p)));
     if !uncover(&ready) {
-        pending.extend(ready);
+        pending.extend(ready.iter().map(|p| key(p)));
     }
     if let Some(now) = entries(&desks) {
         with(|a| {
@@ -185,13 +194,15 @@ mod tests {
         fs::write(&orig, "a").unwrap();
         fs::write(&paste, "b").unwrap();
         fs::write(&gone, "c").unwrap();
-        let mut seen = HashSet::from([orig.clone(), gone.clone()]);
-        let pending = HashSet::from([paste.clone()]);
+        let mut seen = HashSet::from([key(&orig), key(&gone)]);
+        let pending = HashSet::from([key(&paste)]);
         fs::remove_file(&gone).unwrap();
-        remember(&mut seen, HashSet::from([paste.clone()]), &pending);
-        assert!(seen.contains(&orig), "incomplete listing must not drop the original");
-        assert!(!seen.contains(&paste), "pending paste stays fresh");
-        assert!(!seen.contains(&gone), "deleted path is forgotten");
+        let other_case = PathBuf::from(key(&orig).to_uppercase());
+        remember(&mut seen, [paste.clone(), other_case], &pending);
+        assert!(seen.contains(&key(&orig)), "incomplete listing must not drop the original");
+        assert!(seen.contains(&key(&orig).to_lowercase()));
+        assert!(!seen.contains(&key(&paste)), "pending paste stays fresh");
+        assert!(!seen.contains(&key(&gone)), "deleted path is forgotten");
         fs::remove_dir_all(d).unwrap();
     }
 }

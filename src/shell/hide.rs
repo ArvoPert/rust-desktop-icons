@@ -106,6 +106,12 @@ impl Desk {
         if items.is_empty() || items.len() != pts.len() {
             return;
         }
+        if let Ok(view) = self.0.cast::<IShellFolderView>() {
+            for (e, p) in items.iter().zip(pts) {
+                let _ = unsafe { view.SetItemPos(e.pidl, p) };
+            }
+            return;
+        }
         let pidls: Vec<*const ITEMIDLIST> = items.iter().map(|e| e.pidl as *const _).collect();
         let flags = (SVSI_SELECT.0 | SVSI_DESELECTOTHERS.0 | SVSI_POSITIONITEM.0) as u32;
         let _ = unsafe { self.0.SelectAndPositionItems(pidls.len() as u32, pidls.as_ptr(), Some(pts.as_ptr()), flags) };
@@ -167,16 +173,14 @@ impl Desk {
         }
         let Some((o, walls)) = Self::walls(fences) else { return false };
         let (entries, cell) = (self.entries(), self.spacing());
-        let size = (cell.x, cell.y);
         let selected = |e: &Entry| unsafe { self.0.GetSelectionState(e.pidl) }.is_ok_and(|s| s & SVSI_SELECT.0 as u32 != 0);
+        if entries.iter().any(selected) {
+            return false;
+        }
+        let size = (cell.x, cell.y);
         let mut taken: Vec<(i32, i32)> = entries.iter().filter(|e| !away(e.pos)).map(|e| (e.pos.x, e.pos.y)).collect();
         let wanted = keys(paths);
-        let mut deferred = false;
         for e in entries.iter().filter(|e| listed(&wanted, e) && !away(e.pos) && covered(&walls, (e.pos.x, e.pos.y), size)) {
-            if selected(e) {
-                deferred = true;
-                continue;
-            }
             let (sx, sy) = (e.pos.x + o.x, e.pos.y + o.y);
             let a = work_area(&RECT { left: sx, top: sy, right: sx + 1, bottom: sy + 1 });
             let area = (a.left - o.x, a.top - o.y, a.right - a.left, a.bottom - a.top);
@@ -185,7 +189,7 @@ impl Desk {
                 self.place(&[e], &[POINT { x: p.0, y: p.1 }]);
             }
         }
-        !deferred
+        true
     }
 
     pub fn sync(&self, keep: &[PathBuf], prev: Option<(i32, i32)>, fences: &[RECT]) -> Option<((i32, i32), RECT)> {
