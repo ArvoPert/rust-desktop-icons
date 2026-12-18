@@ -80,10 +80,10 @@ pub fn uncover(paths: &[PathBuf]) -> bool {
     if buttons_down() {
         return false;
     }
-    if let Some(d) = Desk::open() {
-        d.uncover(paths, &fence::footprints());
-    }
-    true
+    let Some(d) = Desk::open() else {
+        return false;
+    };
+    d.uncover(paths, &fence::footprints())
 }
 
 pub fn run(tray: bool, all: bool) {
@@ -120,8 +120,10 @@ fn sort(tray: bool, all: bool) {
         }
     }
     let left: Vec<PathBuf> = fresh.into_iter().filter(|p| p.exists() && with(|a| a.cfg.is_pinned(p)) == Some(false)).collect();
-    if !uncover(&left) {
-        pending.extend(left);
+    let (ready, wait): (Vec<_>, Vec<_>) = left.into_iter().partition(|p| settled(p));
+    pending.extend(wait);
+    if !uncover(&ready) {
+        pending.extend(ready);
     }
     if let Some(now) = entries(&desks) {
         with(|a| a.seen = Some(now.into_iter().filter(|p| !pending.contains(p)).collect()));

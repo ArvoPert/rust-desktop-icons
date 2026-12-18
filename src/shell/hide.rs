@@ -149,11 +149,19 @@ impl Desk {
             .any(|e| covered(&[(e.pos.x, e.pos.y, e.pos.x + cell.x, e.pos.y + cell.y)], p, (1, 1)))
     }
 
-    pub fn uncover(&self, paths: &[PathBuf], fences: &[RECT]) {
+    fn editing() -> bool {
+        let Some(lv) = listview() else { return false };
+        unsafe { FindWindowExW(Some(lv), None, w!("Edit"), None) }.is_ok()
+    }
+
+    pub fn uncover(&self, paths: &[PathBuf], fences: &[RECT]) -> bool {
         if self.flags().is_some_and(|f| f & FWF_AUTOARRANGE.0 as u32 != 0) {
-            return;
+            return true;
         }
-        let Some((o, walls)) = Self::walls(fences) else { return };
+        if Self::editing() {
+            return false;
+        }
+        let Some((o, walls)) = Self::walls(fences) else { return false };
         let (entries, cell) = (self.entries(), self.spacing());
         let size = (cell.x, cell.y);
         let mut taken: Vec<(i32, i32)> = entries.iter().filter(|e| !away(e.pos)).map(|e| (e.pos.x, e.pos.y)).collect();
@@ -167,6 +175,7 @@ impl Desk {
                 self.place(&[e], &[POINT { x: p.0, y: p.1 }]);
             }
         }
+        true
     }
 
     pub fn sync(&self, keep: &[PathBuf], prev: Option<(i32, i32)>, fences: &[RECT]) -> Option<((i32, i32), RECT)> {

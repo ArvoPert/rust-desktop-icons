@@ -168,7 +168,7 @@ fn main() {
                 }
                 thread::sleep(Duration::from_millis(50));
             };
-            while spot().is_some_and(covered) && t.elapsed() < Duration::from_secs(10) {
+            while spot().is_some_and(covered) && t.elapsed() < Duration::from_secs(20) {
                 thread::sleep(Duration::from_millis(100));
             }
             println!("      new icon: first {first:?}, now {:?}, fence {:?}", spot(), (f.left, f.top, f.right, f.bottom));
