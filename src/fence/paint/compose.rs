@@ -62,9 +62,19 @@ pub(super) fn compose(h: HWND, f: &domain::Fence, ((w, ht), opened): Sizes, open
             None => grid::max_scroll(flow.span_n(), shape.span(gw), view_h, cell, tail),
         };
         v.scroll = v.scroll.clamp(0, max);
+        let edit_path = v.edit.as_ref().and_then(|(_, t)| match t {
+            crate::app::Rename::Item(p) => Some(p.as_path()),
+            _ => None,
+        });
         let cells: Vec<(usize, i32, i32)> = (0..if rolled { 0 } else { v.items.len() })
-            .map(|i| (i, flow.origin(i)))
-            .map(|(i, (x, y))| (i, g.cell((x, y - v.scroll), (shape.w, shape.h))))
+            .map(|i| {
+                let (x, y) = match (edit_path, v.edit_pos) {
+                    (Some(p), Some(pos)) if p == v.items[i].path.as_path() => pos,
+                    _ => flow.origin(i),
+                };
+                (i, x, y)
+            })
+            .map(|(i, x, y)| (i, g.cell((x, y - v.scroll), (shape.w, shape.h))))
             .map(|(i, (x, y))| (i, x, y))
             .filter(|&(_, x, y)| y + shape.h > ry0 && y < ry1 && x + shape.w > rx0 && x < rx1)
             .collect();
@@ -73,10 +83,7 @@ pub(super) fn compose(h: HWND, f: &domain::Fence, ((w, ht), opened): Sizes, open
         let blank = note.as_ref().is_some_and(|b| b.doc.is_empty() && !b.editing);
         let gone = (v.missing && v.items.is_empty() && !rolled).then(|| unavailable.encode_utf16().collect::<Vec<u16>>());
         let gone = gone.or_else(|| blank.then(|| hint.encode_utf16().collect()));
-        let edit_at = v.edit.as_ref().and_then(|(_, t)| match t {
-            crate::app::Rename::Item(p) => v.items.iter().position(|it| &it.path == p),
-            _ => None,
-        });
+        let edit_at = edit_path.and_then(|p| v.items.iter().position(|it| it.path.as_path() == p));
         let edit_name = edit_at.map(|i| crate::store::name(&v.items[i].path));
         let extra = (mask.names, shape.mode, &spans, sort, gone.is_some(), rows, note.as_ref().map(|b| (&b.doc, v.scroll)), edit_name.as_deref());
         let key = (named && (!mask.names || g.head > 0) || gone.is_some() || note.is_some())

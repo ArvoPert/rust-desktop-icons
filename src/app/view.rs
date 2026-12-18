@@ -45,6 +45,8 @@ pub struct View {
     pub shown: Option<(u64, Option<PathBuf>)>,
     pub scroll: i32,
     pub edit: Option<(HWND, Rename)>,
+    /// Content-space origin of the item being renamed; keeps the icon glued to the edit host.
+    pub edit_pos: Option<(i32, i32)>,
     pub native: Option<IContextMenu>,
     pub hover: Option<usize>,
     pub inside: bool,
@@ -99,6 +101,7 @@ impl View {
             shown: None,
             scroll: 0,
             edit: None,
+            edit_pos: None,
             native: None,
             hover: None,
             inside: false,

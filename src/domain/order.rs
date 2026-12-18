@@ -76,6 +76,21 @@ pub fn rename(order: &mut [String], from: &str, to: &str) {
     }
 }
 
+/// Same 1-gone/1-came rename detection as free-grid slots (Explorer create-then-rename).
+pub fn reconcile(order: &mut [String], before: &[String], after: &[String]) -> bool {
+    let has = |list: &[String], n: &str| list.iter().any(|m| m.eq_ignore_ascii_case(n));
+    let gone: Vec<&str> = before.iter().map(String::as_str).filter(|n| !has(after, n)).collect();
+    let came: Vec<&str> = after.iter().map(String::as_str).filter(|n| !has(before, n)).collect();
+    if gone.len() == 1 && came.len() == 1 {
+        let (from, to) = (gone[0], came[0]);
+        if order.iter().any(|n| n.eq_ignore_ascii_case(from)) {
+            rename(order, from, to);
+            return true;
+        }
+    }
+    false
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -118,6 +133,15 @@ mod tests {
         assert_eq!(order, ["a.txt", "renamed.txt", "c.txt"].map(String::from));
         rename(&mut order, "missing", "x");
         assert_eq!(order[1], "renamed.txt");
+    }
+
+    #[test]
+    fn reconcile_keeps_place_across_create_then_rename() {
+        let mut order = ["a.txt", "New Text Document.txt"].map(String::from).to_vec();
+        let before = ["a.txt", "New Text Document.txt"].map(String::from);
+        let after = ["a.txt", "notes.txt"].map(String::from);
+        assert!(reconcile(&mut order, &before, &after));
+        assert_eq!(order, ["a.txt", "notes.txt"].map(String::from).to_vec());
     }
 
     #[test]

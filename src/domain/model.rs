@@ -83,6 +83,24 @@ impl Slot {
             s.name = to.to_string();
         }
     }
+
+    /// When a folder listing replaces one name with another (create then rename, or
+    /// Explorer rename), keep the cell. Returns true if slots changed.
+    pub fn reconcile(slots: &mut Vec<Slot>, before: &[String], after: &[String]) -> bool {
+        let has = |list: &[String], n: &str| list.iter().any(|m| m.eq_ignore_ascii_case(n));
+        let gone: Vec<&str> = before.iter().map(String::as_str).filter(|n| !has(after, n)).collect();
+        let came: Vec<&str> = after.iter().map(String::as_str).filter(|n| !has(before, n)).collect();
+        if gone.len() == 1 && came.len() == 1 {
+            let (from, to) = (gone[0], came[0]);
+            if slots.iter().any(|s| s.name.eq_ignore_ascii_case(from)) {
+                Self::rename(slots, from, to);
+                return true;
+            }
+        }
+        let n = slots.len();
+        slots.retain(|s| has(after, &s.name));
+        slots.len() != n
+    }
 }
 
 fn view_key(p: &Path) -> String {
@@ -388,5 +406,20 @@ mod tests {
         assert_eq!((f.x, f.y, f.w, f.h), (20_000, -20_000, 301, Fence::MIN.1));
         let f: Fence = serde_json::from_str(r#"{"id":1,"tabs":[{"id":1}]}"#).unwrap();
         assert_eq!((f.x, f.y, f.w, f.h), (100, 100, 360, 240));
+    }
+
+    #[test]
+    fn slot_reconcile_keeps_cell_across_create_then_rename() {
+        let mut slots = vec![
+            Slot { name: "a.txt".into(), col: 0, row: 0 },
+            Slot { name: "New Text Document.txt".into(), col: 2, row: 1 },
+        ];
+        let before = ["a.txt", "New Text Document.txt"].map(String::from);
+        let after = ["a.txt", "notes.txt"].map(String::from);
+        assert!(Slot::reconcile(&mut slots, &before, &after));
+        assert_eq!(slots.iter().find(|s| s.name == "notes.txt").map(|s| (s.col, s.row)), Some((2, 1)));
+        assert!(slots.iter().all(|s| !s.name.eq_ignore_ascii_case("New Text Document.txt")));
+        let cells = crate::domain::grid::place(3, &[Some((0, 0)), Some((2, 1))]);
+        assert_eq!(cells, vec![(0, 0), (2, 1)]);
     }
 }
